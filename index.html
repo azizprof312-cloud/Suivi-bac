@@ -155,7 +155,7 @@ const s=SK.map(()=>[0,0]);
 for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;const q=await qs(x.id);if(!k||!q)continue;q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
 for(const n of d.notes||[]){s[n.skill][0]+=n.score/4;s[n.skill][1]+=5}
 return{d,s,done:subs.map(x=>x.id)}}
-const weakTiles=s=>{if(!s.some(x=>x[1]))return"";const w=s.map((x,i)=>x[1]&&pct(x)<=75?i:-1).filter(i=>i>=0);return w.length?`<h3>${T("نقاط الضعف","Points faibles")}</h3><div class="tiles">${w.map(i=>`<div class="sq" style="background:#fff7ed;border-color:#b45309;color:#92400e"><b style="font-weight:700">${T(SK[i][0],SK[i][1])}</b><span>${Math.round(pct(s[i]))}%</span></div>`).join("")}</div>`:`<div class="c" style="border:2px solid #15803d">${T("لا نقاط ضعف حتى الآن","Aucun point faible")}</div>`};
+const weakTiles=s=>{if(!s.some(x=>x[1]))return"";const w=s.map((x,i)=>x[1]&&pct(x)<=75?i:-1).filter(i=>i>=0);return w.length?`<h3>${T("نقاط الضعف","Points faibles")}</h3><div class="tiles">${w.map(i=>`<button class="tile alt" data-wk="${i}" style="background:#fff7ed;border-color:#b45309;color:#92400e"><b style="font-weight:700">${T(SK[i][0],SK[i][1])}</b><span>${Math.round(pct(s[i]))}%</span></button>`).join("")}</div>`:`<div class="c" style="border:2px solid #15803d">${T("لا نقاط ضعف حتى الآن","Aucun point faible")}</div>`};
 const bars=s=>s.map(([g,n],i)=>{if(!n)return"";const p=Math.round(100*g/n);return`<div class="c">${T(SK[i][0],SK[i][1])}: <b>${p}% ${p<50?T("يحتاج مراجعة","À revoir"):p<=75?T("في طور الإتقان","En cours"):T("متقن","Acquis")}</b>${p<=75?`<br>${T("تمارين للمراجعة","Exercices à refaire")}: ${SK[i][2]}`:""}<progress max="100" value="${p}" style="width:100%"></progress></div>`}).join("");
 const solBox=o=>o?`<div class="c" style="border:2px solid #15803d"><b>${T("الحل النموذجي","Corrigé")}</b>${o.text?`<div class="q" style="white-space:pre-wrap">${esc(o.text)}</div>`:""}${o.file?(String(o.file).startsWith("data:image/")?`<img src="${esc(o.file)}" style="width:100%">`:`<a href="${esc(o.file)}" download="corrige.pdf">PDF</a>`):""}${o.r?`<div dir="rtl" lang="ar" style="color:#b91c1c;font-weight:bold;font-size:18px;border-right:6px solid #b91c1c;background:#fef2f2;padding:6px 10px;margin:10px 0 4px">${T("القواعد المستعملة","Règles utilisées")}: ${esc(o.r)}</div>`:""}</div>`:"";
 // نموذج إرسال الحل لتمرين ملف (صورة/PDF/نص)
@@ -180,10 +180,19 @@ return`<button class="tile" data-q="${i}">${n}</button>`}).join("")}
 ${fin.length?`<button class="tile alt" id="solved">📚 ${T("التمارين التي حللتها","Exercices déjà faits")} (${fin.length})</button>`:""}</div>`);
 $("out").insertAdjacentHTML("beforebegin",`<button class="alt" id="chg">${T("تغيير كلمة السر","Changer le mot de passe")}</button>`);$("chg").onclick=changePwd;
 if($("solved"))$("solved").onclick=()=>solvedPage(uid).catch(fail);
+document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>weakPage(uid,+b.dataset.wk).catch(fail));
 bindFile(uid);
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q));
 document.querySelectorAll("[data-nk]").forEach(b=>b.onclick=()=>{markSeen(sk,b.dataset.nk,b.dataset.nm);if(b.dataset.sol)return solPage(uid,b.dataset.sol).catch(fail);const t=$(b.dataset.go);b.remove();if(t)t.scrollIntoView({behavior:"smooth"})});
 if($("nall"))$("nall").onclick=()=>{items.forEach(x=>markSeen(sk,x.k,x.ms));$("nb").remove()}}
+// تمارين المهارة الضعيفة المرسلة للتلميذ
+async function weakPage(uid,sk){const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>[undefined,"all",uid].includes(x.data().to)),{done}=await results(uid);
+const mine=ex.filter(x=>{const e=x.data();return e.q?e.q.some(q=>q.s==sk):e.s==sk});
+show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("نقاط الضعف","Points faibles")}: ${T(SK[sk][0],SK[sk][1])}</h2>`+(mine.length?`<div class="tiles">${mine.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase()),dn=done.includes(i),tag=dn?"<br>✓":"";return isFile(i,e)?`<button class="tile${dn?" alt":""}" data-fo="${i}">${n}${tag}</button>`:`<button class="tile${dn?" alt":""}" data-q="${i}">${n}${tag}</button>`}).join("")}</div>`:`<p>${T("لا توجد تمارين لهذه المهارة بعد","Aucun exercice pour cette compétence")}</p>`));
+$("bk").onclick=route;
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q));
+document.querySelectorAll("[data-fo]").forEach(b=>b.onclick=()=>filePage(uid,b.dataset.fo).catch(fail));
+scrollTo(0,0)}
 // صفحة التمارين التي أجاب عنها التلميذ
 async function solvedPage(uid){const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>[undefined,"all",uid].includes(x.data().to)),{done}=await results(uid),fin=ex.filter(x=>done.includes(x.id));
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("التمارين التي حللتها","Exercices déjà faits")}</h2>`+(fin.length?"":`<p>${T("لا توجد تمارين بعد","Aucun exercice pour l’instant")}</p>`)+fin.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());
@@ -202,13 +211,14 @@ $("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))r
 async function teacher(){const list=await activeStudents();let cards="";
 for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${weakBox(r.s)}${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
 const inb=await inbox(list),nb=inb.length?`<div id="nb"><h3>${T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves")} (${inb.length})</h3><div class="tiles">${inb.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)}<br>${esc(x.t)}</button>`).join("")}</div>${inb.length>6?`<p>+${inb.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button></div>${cards}
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button></div>${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
 <h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="${T("اسم التمرين (كما أرسلته)","Titre de l’exercice")}"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
 $("bk").onclick=()=>bank(list).catch(fail);
 $("hw").onclick=()=>homework(list).catch(fail);
 $("pb").onclick=()=>problems(list).catch(fail);
 $("lst").onclick=()=>studentList().catch(fail);
+$("wkt").onclick=()=>weakOverview(list).catch(fail);
 document.querySelectorAll("[data-w]").forEach(c=>c.onclick=()=>sendWeak(c.dataset.w,list).catch(fail));
 $("see").onclick=()=>questions().catch(fail);
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("exercises",i),{on:true}),F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>alert("✓"),fail)};
@@ -216,6 +226,11 @@ $("add").onclick=()=>addStudents($("nm").value.split("\n").map(x=>x.trim()).filt
 $("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)};
 document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{markSeen("seen_t",b.dataset.tk,b.dataset.tm);(b.dataset.tf=="1"?gradePage(b.dataset.tu,b.dataset.ti):review(b.dataset.tu,b.dataset.ti)).catch(fail)});
 if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));$("nb").remove()}}
+// للأستاذ: إرسال تمارين نقاط الضعف لكل تلميذ
+async function weakOverview(list){const rows=await Promise.all(list.map(async x=>({x,r:await results(x.id)})));
+show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</h2>`+rows.map(({x,r})=>{const w=r.s.map((v,i)=>v[1]&&pct(v)<=75?i:-1).filter(i=>i>=0);return`<div class="c"><b>${esc(r.d.name)}</b><div class="tiles">${w.length?w.map(i=>`<div class="sq" style="background:#fff7ed;border-color:#b45309;color:#92400e">${T(SK[i][0],SK[i][1])}<span>${Math.round(pct(r.s[i]))}%</span></div>`).join(""):`<p>${T("لا نقاط ضعف","Aucun point faible")}</p>`}</div>${w.length?`<button data-w="${x.id}">${T("إرسال تمارين نقاط الضعف","Envoyer exercices ciblés")}</button>`:""}</div>`}).join(""));
+$("bk").onclick=route;
+document.querySelectorAll("[data-w]").forEach(c=>c.onclick=()=>sendWeak(c.dataset.w,list).catch(fail))}
 // لائحة التلاميذ: مرتبة حسب الرقم، مع حذف (إخفاء) وحق استعادة
 async function studentList(){
 const all=(await F.getDocs(col("students"))).docs.sort(byNum),act=all.filter(x=>!x.data().hidden),hid=all.filter(x=>x.data().hidden);
