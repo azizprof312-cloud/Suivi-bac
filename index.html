@@ -74,16 +74,16 @@ for(const x of ex){const e=x.data(),id=x.id,k=(await F.getDoc(doc("answerKeys",i
 h+=`<h3>${esc(e.title||id.toUpperCase())}</h3>`+(isFile(id,e)&&bankSol(PB,e)?`<button class="alt" data-bs="${id}">⚡ ${T("إرسال الحل تلقائياً لمن أنجز التمرين","Envoyer le corrigé à ceux qui ont fait l’exercice")}</button>`:"")+list.filter(u=>[undefined,"all",u.id].includes(e.to)).map(u=>{const nm=esc(u.data().name);
 if(isFile(id,e)){const n=(u.data().notes||[]).find(n=>n.ex==e.title),has=!!subs[u.id][id],sent=u.data().sols?.[id];return`<button class="alt" data-g="${u.id}" data-x="${id}">${n?"✅":has?"📄":"⏳"} ${nm}: ${n?n.score+"/20 · ":""}${has?T("عرض الحل","Voir la solution")+" · ":""}${n?T("تعديل التصحيح","Modifier la correction"):T("تصحيح الورقة","Corriger la copie")}${sent?" · 📤":""}</button>`}
 const a=subs[u.id][id]?.a;return a&&k?`<button class="alt" data-u="${u.id}" data-x="${id}">✅ ${nm}: ${a.filter((v,i)=>v==k[i]).length}/${k.length}</button>`:`<div class="c">❌ ${nm}: ${T("لم ينجزه","non fait")}</div>`}).join("")}
-show(`<button id="back">${T("رجوع","Retour")}</button><div class="c"><b>${T("إرسال تمرين (صورة أو PDF)","Envoyer un fichier")}</b><input id="ti" placeholder="${T("العنوان","Titre")}"><select id="to"><option value="all">${T("كل التلاميذ","Tous")}</option>${list.map(u=>`<option value="${u.id}">${esc(u.data().name)}</option>`).join("")}</select><input type="file" id="f" accept="image/*,application/pdf"><input id="ln" dir="ltr" placeholder="${T("أو رابط Google Drive","ou lien Drive")}"><button id="snd">${T("إرسال","Envoyer")}</button></div>${h}`);
+show(`<button id="back">${T("رجوع","Retour")}</button><div class="c"><b>${T("إرسال تمرين (صورة أو PDF)","Envoyer un fichier")}</b><input id="ti" placeholder="${T("العنوان","Titre")}">${pickStudents(list)}<input type="file" id="f" accept="image/*,application/pdf"><input id="ln" dir="ltr" placeholder="${T("أو رابط Google Drive","ou lien Drive")}"><button id="snd">${T("إرسال","Envoyer")}</button></div>${h}`);
 $("back").onclick=route;document.querySelectorAll("[data-u]").forEach(c=>c.onclick=()=>{markSeen("seen_t",c.dataset.u+"/"+c.dataset.x,msOf(subs[c.dataset.u][c.dataset.x]?.at));review(c.dataset.u,c.dataset.x).catch(fail)});
 document.querySelectorAll("[data-g]").forEach(c=>c.onclick=()=>gradePage(c.dataset.g,c.dataset.x).catch(fail));
 document.querySelectorAll("[data-bs]").forEach(c=>c.onclick=async()=>{try{const id=c.dataset.bs,e=ex.find(x=>x.id==id).data(),sol=bankSol(PB,e),who=list.filter(u=>[undefined,"all",u.id].includes(e.to)&&!u.data().sols?.[id]&&(subs[u.id][id]||(u.data().notes||[]).some(n=>n.ex==e.title)));
 if(!who.length)return alert(T("لا أحد بحاجة إلى الحل الآن","Personne à qui l’envoyer"));if(!confirm(T("إرسال الحل إلى "+who.length+" تلميذ؟","Envoyer à "+who.length+" élève(s) ?")))return;
 await Promise.all(who.map(u=>putSol(u.id,id,solOf(sol,e))));alert("✓");fresh().then(homework).catch(fail)}catch(x){fail(x)}});
-$("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),e={title,to:$("to").value};
+$("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),e={title};
 if(!title||(!f&&!link.startsWith("https://")))return alert(T("اكتب العنوان وأضف ملفاً أو رابطاً","Titre et fichier ou lien"));
 if(f){e.file=await readFile(f);if(e.file.length>900000)return alert(T("الملف كبير: ارفعه إلى Google Drive وألصق الرابط","Fichier trop lourd : utilise un lien Drive"))}
-if(link.startsWith("https://"))e.link=link;$("snd").disabled=true;await F.setDoc(doc("exercises","ex"+Date.now()),e);alert("✓");route()}catch(x){fail(x)}}}
+if(link.startsWith("https://"))e.link=link;const ts=chosen();if(!ts.length){$("snd").disabled=false;return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"))}$("snd").disabled=true;const t0=Date.now();for(const [j,to] of ts.entries())await F.setDoc(doc("exercises","ex"+(t0+j)),{...e,to});alert("✓");route()}catch(x){fail(x)}}}
 
 const msOf=v=>v?.toMillis?v.toMillis():+v||0;
 const getSeen=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}};
@@ -91,6 +91,9 @@ const markSeen=(k,i,ms)=>{try{const z=getSeen(k);z[i]=Math.max(z[i]||0,+ms||0);l
 const bankSol=(PB,e)=>e.text?(PB.find(p=>p.x==e.text)?.c||""):"";
 const putSol=(uid,id,o)=>F.updateDoc(doc("students",uid),{["sols."+id]:o});
 const solOf=(c,e)=>{const o={at:Date.now()};if(c)o.text=c;if(e.s!=null&&HINT[e.s])o.r=HINT[e.s];return o};
+// اختيار أكثر من تلميذ للإرسال
+const pickStudents=(list,pre)=>`<div class="c"><b>${T("اختر التلاميذ (يمكن أكثر من واحد)","Choisis les élèves (plusieurs possibles)")}</b>${list.map(x=>`<label style="display:block;padding:6px 0"><input type="checkbox" class="stc" value="${x.id}" ${x.id==pre?"checked":""} style="width:auto"> ${esc(x.data().name)}</label>`).join("")}</div>`;
+const chosen=()=>[...document.querySelectorAll(".stc:checked")].map(c=>c.value);
 const bellBox=(n,title,btns,more)=>`<div class="c" id="nb" style="border:2px solid #b91c1c;background:#fef2f2"><b>🔔 ${title}: ${n}</b>${btns}${more>0?`<p>+${more}</p>`:""}<button id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`;
 async function inbox(list){const seen=getSeen("seen_t"),exs=Object.fromEntries((await F.getDocs(col("exercises"))).docs.map(x=>[x.id,x.data()])),out=[];
 for(const u of list)for(const d of (await F.getDocs(col("students",u.id,"submissions"))).docs){const ms=msOf(d.data().at),k=u.id+"/"+d.id;if(ms>(seen[k]||0))out.push({k,ms,uid:u.id,id:d.id,name:u.data().name,t:exs[d.id]?.title||d.id.toUpperCase(),file:!exs[d.id]?.q&&!Q[d.id]})}
@@ -350,17 +353,17 @@ show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick
 async function bank(list){const b=(await F.getDocs(col("bank"))).docs.map(x=>({id:x.id,...x.data()})).sort((x,y)=>x.s-y.s||x.l-y.l);
 const L=[T("سهل","Facile"),T("متوسط","Moyen"),T("صعب","Difficile")];
 show(`<button id="back">${T("رجوع","Retour")}</button><div class="c">${T("استيراد ملف banque.json (مرة واحدة)","Importer banque.json")}<input type="file" id="f" accept=".json"></div>
-<select id="to"><option value="all">${T("كل التلاميذ","Tous")}</option>${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select>
+${pickStudents(list)}
 <select id="lv"><option value="0">${T("مزيج","Mélange")}</option>${L.map((n,i)=>`<option value="${i+1}">${n}</option>`).join("")}<option value="auto">${T("حسب مستوى التلميذ","Selon l’élève")}</option></select>
 <input id="n" type="number" min="1" value="6"><button id="sug">${T("اقترح لي","Proposer")}</button>
 ${b.map((q,i)=>`<label class="c q" style="display:block"><input type="checkbox" data-i="${i}" style="width:auto"> ${esc(q.t)}<div>${q.o.map((o,j)=>"ABCD"[j]+") "+esc(o)+(q.k=="ABCD"[j]?" ✅":"")).join("<br>")}</div><div dir="${T("rtl","ltr")}">${L[q.l-1]}، ${T(SK[q.s][0],SK[q.s][1])}</div></label>`).join("")}
 <input id="ti" placeholder="${T("عنوان الواجب","Titre")}"><button id="snd">${T("إرسال المختار","Envoyer la sélection")}</button>`);
 const boxes=[...document.querySelectorAll("[data-i]")];$("back").onclick=route;
 $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());await Promise.all(a.map((q,i)=>F.setDoc(doc("bank","b"+(i+1)),q)));bank(list)}catch(x){fail(x)}};
-$("sug").onclick=async()=>{let l=$("lv").value;if(l=="auto"){if($("to").value=="all")return alert(T("اختر تلميذاً أولاً","Choisis un élève"));const{s}=await results($("to").value);const g=s.reduce((a,x)=>a+x[0],0),m=s.reduce((a,x)=>a+x[1],0),p=m?g/m:0;l=p<.5?1:p<=.75?2:3}
+$("sug").onclick=async()=>{let l=$("lv").value;if(l=="auto"){const ch=chosen();if(!ch.length)return alert(T("اختر تلميذاً أولاً","Choisis un élève"));const{s}=await results(ch[0]);const g=s.reduce((a,x)=>a+x[0],0),m=s.reduce((a,x)=>a+x[1],0),p=m?g/m:0;l=p<.5?1:p<=.75?2:3}
 boxes.forEach(c=>c.checked=false);boxes.filter(c=>l==0||b[c.dataset.i].l==l).sort(()=>Math.random()-.5).slice(0,+$("n").value).forEach(c=>c.checked=true);alert(T("تم التعليم على الأسئلة المقترحة، راجعها ثم أرسل","Questions cochées : vérifie puis envoie"))};
 $("snd").onclick=()=>{const p=boxes.filter(c=>c.checked).map(c=>b[c.dataset.i]);if(!p.length)return alert(T("اختر سؤالاً على الأقل","Choisis des questions"));
-const id="ex"+Date.now();F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to:$("to").value,q:p.map(({t,o,s,l})=>({t,o,s,l}))})).then(()=>{alert("✓");route()},fail)}}
+const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));const t0=Date.now();Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to,q:p.map(({t,o,s,l})=>({t,o,s,l}))}))})).then(()=>{alert("✓");route()},fail)}}
 async function problems(list,to,weak){
 const stu=to&&to!="all"?to:null;
 const all=(await F.getDocs(col("exercises"))).docs;
@@ -375,6 +378,7 @@ const b=(await F.getDocs(col("problems"))).docs.map(x=>({id:x.id,...x.data()})).
 show(`<button id="back">${T("رجوع","Retour")}</button>
 <div class="c">${T("استيراد exercices.json (مرة واحدة)","Importer exercices.json")}<input type="file" id="f" accept=".json"></div>
 <div class="c"><b>${T("لائحة التلاميذ","Liste des élèves")}</b>${list.map(x=>`<button class="${x.id==stu?"":"alt"}" data-st="${x.id}">${x.id==stu?"✓ ":""}${esc(x.data().name)}</button>`).join("")}<button class="${stu?"alt":""}" data-st="all">${T("كل التلاميذ","Tous les élèves")}</button></div>
+${pickStudents(list,stu)}
 <div class="c"><select id="lv"><option value="0">${T("كل المستويات","Tous niveaux")}</option>${L.map((n,i)=>`<option value="${i+1}">${n}</option>`).join("")}</select>
 <select id="sf"><option value="">${T("كل المهارات","Toutes compétences")}</option>${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select>
 <input id="nb" type="number" min="1" value="2">
@@ -392,7 +396,7 @@ if($("wk"))$("wk").onclick=()=>{const n=pick(cards.filter(c=>weakSk.includes(+c.
 document.querySelectorAll("[data-st]").forEach(x=>x.onclick=()=>problems(list,x.dataset.st==="all"?null:x.dataset.st,weak).catch(fail));
 $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());await Promise.all(a.map((p,i)=>F.setDoc(doc("problems","P"+String(i+1).padStart(2,"0")),p)));problems(list,stu,weak)}catch(x){fail(x)}};
 $("snd").onclick=()=>{const sel=[...document.querySelectorAll("[data-i]:checked")].map(c=>b[c.dataset.i]);if(!sel.length)return alert(T("اختر تمريناً","Choisis un exercice"));$("snd").disabled=true;
-const t=Date.now(),day=new Date().toLocaleDateString("fr-FR");Promise.all(sel.map((p,i)=>F.setDoc(doc("exercises","ex"+(t+i)),{title:`Exercice ${p.id}`,to:stu||"all",text:p.x,s:p.s}))).then(()=>{alert("✓");route()},fail)}}
+const t=Date.now(),day=new Date().toLocaleDateString("fr-FR");const ts=chosen();const tg=ts.length?ts:[stu||"all"];let k=0;const w=[];sel.forEach(p=>tg.forEach(to=>w.push(F.setDoc(doc("exercises","ex"+(t+k++)),{title:`Exercice ${p.id}`,to,text:p.x,s:p.s}))));Promise.all(w).then(()=>{alert("✓");route()},fail)}}
 function route(){stack=[];cur=null;const u=auth.currentUser;if(!u)return login();(u.uid==TEACHER?teacher():student(u.uid)).catch(fail)}
 // زر الرجوع في الهاتف: يعيد التلميذ إلى الصفحة السابقة داخل الموقع
 const trk=f=>async function(...a){if(!restoring){if(cur)stack.push(cur);cur={f,a};history.pushState({n:stack.length},"")}return f(...a)};
