@@ -37,9 +37,50 @@ function show(h,out=true){document.documentElement.dir=T("rtl","ltr");document.d
 $("app").innerHTML=`<button class="alt" id="lg">${T("Français","العربية")}</button>`+h+(out?`<button class="alt" id="out">${T("خروج","Déconnexion")}</button>`:"");
 $("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};if(out)$("out").onclick=()=>A.signOut(auth)}
 const fail=e=>alert(T("تعذر التنفيذ: ","Échec : ")+(e.code||e.message));
-function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="eleve01"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
-$("go").onclick=()=>{let u=$("u").value.trim().toLowerCase();if(!u.includes("@"))u+="@suivi-bac.app";A.signInWithEmailAndPassword(auth,u,$("p").value).catch(fail)}}
+function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="${T("رقمك أو اسم الدخول","Numéro ou identifiant")}"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
+$("go").onclick=()=>{let u=login_id($("u").value);if(!u.includes("@"))u+="@suivi-bac.app";typed=$("p").value;A.signInWithEmailAndPassword(auth,u,typed).catch(fail)}}
 const qs=async(id,d)=>{d=d||(await F.getDoc(doc("exercises",id))).data();return d?.q?d.q.map(x=>[esc(x.t),...x.o.map(esc),x.s]):Q[id]?.q};
+const isFile=(id,e)=>!e.q&&!Q[id];
+const attach=e=>(e.file?(e.file.startsWith("data:image/")?`<img src="${esc(e.file)}" style="width:100%">`:"")+`<br><a href="${esc(e.file)}" download="exercice.${e.file.startsWith("data:image/")?"jpg":"pdf"}">${T("تحميل الملف","Télécharger")}</a>`:"")+(e.link?`<br><a href="${esc(e.link)}" target="_blank">${T("فتح الرابط","Ouvrir le lien")}</a>`:"");
+const HINT=["اكتب العدد على الشكل a+ib: اضرب البسط والمقام في مرافق المقام، وتذكر أن i²=−1.","|a+ib|=√(a²+b²)، وcos θ=a/|z| وsin θ=b/|z|. معيار الجداء جداء المعيارين وعمدته مجموع العمدتين.","z=r e^(iθ). عند الرفع للأس n: المعيار rⁿ والعمدة nθ.","احسب Δ=b²−4ac. إذا كان Δ<0 فالحلان (−b±i√(−Δ))/2a. تحقق بمجموع الحلين وجدائهما.","ادرس Z=(z_C−z_A)/(z_B−z_A): معياره نسبة الطولين وعمدته الزاوية في A.","|z−a|=r دائرة، |z−a|=|z−b| واسط القطعة، وعمدة (z−a)/(z−b) تعطي الزاوية.","ادرس المعيار والعمدة للحد العام، فالمعايير تكون غالباً متتالية هندسية."];
+async function review(uid,id){const e=(await F.getDoc(doc("exercises",id))).data(),q=await qs(id,e),k=(await F.getDoc(doc("answerKeys",id))).data().k,a=(await F.getDoc(doc("students",uid,"submissions",id))).data().a;
+const opt=(x,l)=>["A","B","C","D"].includes(l)?l+") "+x["ABCD".indexOf(l)+1]:"?";
+show(`<button id="back">${T("رجوع","Retour")}</button><h2>${esc(e.title||id.toUpperCase())}: ${a.filter((v,i)=>v==k[i]).length}/${q.length}</h2>`+q.map((x,i)=>`<div class="c q">${i+1}. ${x[0]}<br>${a[i]==k[i]?"✅":"❌"} ${opt(x,a[i])}${a[i]==k[i]?"":`<br><b>✔ ${opt(x,k[i])}</b><div dir="rtl" lang="ar">${T("القاعدة","القاعدة")}: ${HINT[x[5]]}</div>`}</div>`).join(""));$("back").onclick=route;scrollTo(0,0)}
+const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{if(!f.type.startsWith("image/"))return ok(r.result);const im=new Image();im.onerror=no;im.onload=()=>{const c=document.createElement("canvas"),z=Math.min(1,1400/Math.max(im.width,im.height));c.width=im.width*z;c.height=im.height*z;c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.7))};im.src=r.result};r.readAsDataURL(f)});
+async function homework(list){const ex=(await F.getDocs(col("exercises"))).docs.sort((x,y)=>y.id.localeCompare(x.id));let h="";
+const subs={};for(const u of list)subs[u.id]=Object.fromEntries((await F.getDocs(col("students",u.id,"submissions"))).docs.map(d=>[d.id,d.data().a]));
+for(const x of ex){const e=x.data(),id=x.id,k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
+h+=`<h3>${esc(e.title||id.toUpperCase())}</h3>`+list.filter(u=>[undefined,"all",u.id].includes(e.to)).map(u=>{const nm=esc(u.data().name);
+if(isFile(id,e)){const n=(u.data().notes||[]).find(n=>n.ex==e.title);return`<div class="c">${n?"✅":"⏳"} ${nm}: ${n?n.score+"/20":T("لم تسجل نقطته","pas encore noté")}</div>`}
+const a=subs[u.id][id];return a&&k?`<button class="alt" data-u="${u.id}" data-x="${id}">✅ ${nm}: ${a.filter((v,i)=>v==k[i]).length}/${k.length}</button>`:`<div class="c">❌ ${nm}: ${T("لم ينجزه","non fait")}</div>`}).join("")}
+show(`<button id="back">${T("رجوع","Retour")}</button><div class="c"><b>${T("إرسال تمرين (صورة أو PDF)","Envoyer un fichier")}</b><input id="ti" placeholder="${T("العنوان","Titre")}"><select id="to"><option value="all">${T("كل التلاميذ","Tous")}</option>${list.map(u=>`<option value="${u.id}">${esc(u.data().name)}</option>`).join("")}</select><input type="file" id="f" accept="image/*,application/pdf"><input id="ln" dir="ltr" placeholder="${T("أو رابط Google Drive","ou lien Drive")}"><button id="snd">${T("إرسال","Envoyer")}</button></div>${h}`);
+$("back").onclick=route;document.querySelectorAll("[data-u]").forEach(c=>c.onclick=()=>review(c.dataset.u,c.dataset.x).catch(fail));
+$("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),e={title,to:$("to").value};
+if(!title||(!f&&!link.startsWith("https://")))return alert(T("اكتب العنوان وأضف ملفاً أو رابطاً","Titre et fichier ou lien"));
+if(f){e.file=await readFile(f);if(e.file.length>900000)return alert(T("الملف كبير: ارفعه إلى Google Drive وألصق الرابط","Fichier trop lourd : utilise un lien Drive"))}
+if(link.startsWith("https://"))e.link=link;$("snd").disabled=true;await F.setDoc(doc("exercises","ex"+Date.now()),e);alert("✓");route()}catch(x){fail(x)}}}
+let second;
+const login_id=x=>x.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase().replace(/\s+/g,"");
+let typed="";
+const firstPwd=(name,u)=>{const t=String(name).replace(/\s+/g,"").toLowerCase().slice(0,3);return(/^[a-z]+$/.test(t)?t.padEnd(3,"x"):"bac")+"@"+String(u).padStart(2,"0")};
+function changePwd(){show(`<h2>${T("اختر كلمة سر جديدة","Choisis un nouveau mot de passe")}</h2><input id="p1" type="password" placeholder="${T("6 أحرف أو أكثر","6 caractères minimum")}"><input id="p2" type="password" placeholder="${T("أعد كتابتها","Confirme")}"><button id="ok">${T("حفظ","Enregistrer")}</button>`);
+$("ok").onclick=()=>{const a=$("p1").value;if(a.length<6||a!==$("p2").value||a===typed)return alert(T("6 أحرف على الأقل، متطابقة ومختلفة عن الأولى","6 caractères minimum, identiques et différents de l’ancien"));
+A.updatePassword(auth.currentUser,a).then(()=>{typed="";alert("✓");route()},e=>e.code=="auth/requires-recent-login"?(alert(T("اخرج ثم ادخل من جديد وأعد المحاولة","Reconnecte-toi puis réessaie")),A.signOut(auth)):fail(e))}}
+async function addStudents(names){if(!names.length)return;$("add").disabled=true;
+second=second||A.initializeAuth(initializeApp(app.options,"second"),{persistence:A.inMemoryPersistence});
+const made=[];let n=1,err;
+const skip=[];
+try{for(const line of names){const part=line.split(/[,،;]/).map(x=>x.trim()),name=part[0];let id=login_id(part[1]||name);
+if(!/^[a-z0-9._-]+$/.test(id)){if(part[1]){skip.push(line);continue}id=""}
+let cred,u,p;
+while(!cred){u=id||"eleve"+String(n++).padStart(2,"0");p=firstPwd(name,u);
+try{cred=await A.createUserWithEmailAndPassword(second,u+"@suivi-bac.app",p)}catch(e){if(e.code!="auth/email-already-in-use")throw e;if(id)break}}
+if(!cred){skip.push(line);continue}
+await F.setDoc(doc("students",cred.user.uid),{name,u});made.push(`${name} : ${u} / ${p}`)}}catch(e){err=e}
+if(skip.length)alert(T("لم تُنشأ (اسم الدخول مستعمل أو غير صالح): ","Non créés : ")+skip.join(" | "));
+if(err)fail(err);if(!made.length)return route();
+show(`<h2>${T("احفظ هذه القائمة الآن، فلن تظهر كلمات السر مرة أخرى","Enregistre cette liste : les mots de passe ne seront plus affichés")}</h2><textarea id="out2" dir="ltr" rows="${made.length+2}" readonly>${esc(made.join("\n"))}</textarea><button id="cp">${T("نسخ القائمة","Copier")}</button><button class="alt" id="back">${T("رجوع","Retour")}</button>`);
+$("cp").onclick=()=>navigator.clipboard.writeText(made.join("\n")).then(()=>alert("✓"),fail);$("back").onclick=route}
 async function results(uid){const subs=(await F.getDocs(col("students",uid,"submissions"))).docs,d=(await F.getDoc(doc("students",uid))).data();
 const s=SK.map(()=>[0,0]);
 for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;const q=await qs(x.id);if(!k||!q)continue;q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
@@ -48,22 +89,26 @@ return{d,s,done:subs.map(x=>x.id)}}
 const bars=s=>s.map(([g,n],i)=>{if(!n)return"";const p=Math.round(100*g/n);return`<div class="c">${T(SK[i][0],SK[i][1])}: <b>${p}% ${p<50?T("يحتاج مراجعة","À revoir"):p<=75?T("في طور الإتقان","En cours"):T("متقن","Acquis")}</b>${p<=75?`<br>${T("تمارين للمراجعة","Exercices à refaire")}: ${SK[i][2]}`:""}<progress max="100" value="${p}" style="width:100%"></progress></div>`}).join("");
 async function student(uid){const snap=await F.getDoc(doc("students",uid));
 if(!snap.exists())return show(`<p>${T("لم يُفعَّل حسابك بعد. أخبر الأستاذ.","Compte pas encore activé.")}</p>`);
+if(snap.data().u&&typed===firstPwd(snap.data().name,snap.data().u))return changePwd();
 const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>[undefined,"all",uid].includes(x.data().to)),{d,s,done}=await results(uid);
-show(`<h2>${esc(d.name)}</h2>${bars(s)}${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join("")}${ex.map(x=>{const i=x.id,n=esc(x.data().title||i.toUpperCase());return done.includes(i)?`<div class="c">${n} ✓</div>`:`<button data-q="${i}">${n}</button>`}).join("")}`);
+show(`<h2>${esc(d.name)}</h2>${bars(s)}${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join("")}${ex.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());if(isFile(i,e))return`<div class="c">${n}${attach(e)}</div>`;return done.includes(i)?`<button class="alt" data-r="${i}">${n} ✓ ${T("التصحيح","Correction")}</button>`:`<button data-q="${i}">${n}</button>`}).join("")}`);
+$("out").insertAdjacentHTML("beforebegin",`<button class="alt" id="chg">${T("تغيير كلمة السر","Changer le mot de passe")}</button>`);$("chg").onclick=changePwd;
+document.querySelectorAll("[data-r]").forEach(c=>c.onclick=()=>review(uid,c.dataset.r).catch(fail));
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q))}
 async function quiz(uid,id){const Qn=await qs(id);show(Qn.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<select id="a${i}"><option value="">Choisir…</option>${[..."ABCD"].map((l,j)=>`<option value="${l}">${l}) ${q[j+1]}</option>`).join("")}</select></div>`).join("")+`<button id="send">${T("إرسال (مرة واحدة فقط)","Envoyer (une seule fois)")}</button>`);
 $("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(route,fail)}}
 async function teacher(){const list=(await F.getDocs(col("students"))).docs;let cards="";
 for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button>${cards}
-<h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><input id="id" dir="ltr" placeholder="UID"><input id="nm" placeholder="${T("الاسم","Nom")}"><button id="add">${T("إضافة","Ajouter")}</button>
-<h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="Exercice 10"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button>${cards}
+<h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
+<h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="${T("اسم التمرين (كما أرسلته)","Titre de l’exercice")}"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
 $("bk").onclick=()=>bank(list).catch(fail);
+$("hw").onclick=()=>homework(list).catch(fail);
 $("see").onclick=()=>questions().catch(fail);
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("exercises",i),{on:true}),F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>alert("✓"),fail)};
-$("add").onclick=()=>{const id=$("id").value.trim(),name=$("nm").value.trim();if(id&&name)F.setDoc(doc("students",id),{name},{merge:true}).then(route,fail)};
+$("add").onclick=()=>addStudents($("nm").value.split("\n").map(x=>x.trim()).filter(Boolean)).catch(fail);
 $("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)}}
-async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
+async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.filter(x=>x.data().q).map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
 const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${T(SK[q[5]][0],SK[q[5]][1])}</div></div>`).join("")}
 show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick=route;scrollTo(0,0)}
 async function bank(list){const b=(await F.getDocs(col("bank"))).docs.map(x=>({id:x.id,...x.data()})).sort((x,y)=>x.s-y.s||x.l-y.l);
