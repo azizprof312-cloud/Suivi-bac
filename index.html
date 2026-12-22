@@ -39,27 +39,47 @@ $("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};i
 const fail=e=>alert(T("تعذر التنفيذ: ","Échec : ")+(e.code||e.message));
 function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="eleve01"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
 $("go").onclick=()=>{let u=$("u").value.trim().toLowerCase();if(!u.includes("@"))u+="@suivi-bac.app";A.signInWithEmailAndPassword(auth,u,$("p").value).catch(fail)}}
+const qs=async(id,d)=>{d=d||(await F.getDoc(doc("exercises",id))).data();return d?.q?d.q.map(x=>[esc(x.t),...x.o.map(esc),x.s]):Q[id]?.q};
 async function results(uid){const subs=(await F.getDocs(col("students",uid,"submissions"))).docs,d=(await F.getDoc(doc("students",uid))).data();
 const s=SK.map(()=>[0,0]);
-for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;if(!k||!Q[x.id])continue;Q[x.id].q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
+for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;const q=await qs(x.id);if(!k||!q)continue;q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
 for(const n of d.notes||[]){s[n.skill][0]+=n.score/4;s[n.skill][1]+=5}
 return{d,s,done:subs.map(x=>x.id)}}
 const bars=s=>s.map(([g,n],i)=>{if(!n)return"";const p=Math.round(100*g/n);return`<div class="c">${T(SK[i][0],SK[i][1])}: <b>${p}% ${p<50?T("يحتاج مراجعة","À revoir"):p<=75?T("في طور الإتقان","En cours"):T("متقن","Acquis")}</b>${p<=75?`<br>${T("تمارين للمراجعة","Exercices à refaire")}: ${SK[i][2]}`:""}<progress max="100" value="${p}" style="width:100%"></progress></div>`}).join("");
 async function student(uid){const snap=await F.getDoc(doc("students",uid));
 if(!snap.exists())return show(`<p>${T("لم يُفعَّل حسابك بعد. أخبر الأستاذ.","Compte pas encore activé.")}</p>`);
-const ex=(await F.getDocs(col("exercises"))).docs.map(x=>x.id),{d,s,done}=await results(uid);
-show(`<h2>${esc(d.name)}</h2>${bars(s)}${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join("")}${ex.filter(i=>Q[i]).map(i=>done.includes(i)?`<div class="c">${i.toUpperCase()} ✓</div>`:`<button data-q="${i}">${i.toUpperCase()}</button>`).join("")}`);
+const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>[undefined,"all",uid].includes(x.data().to)),{d,s,done}=await results(uid);
+show(`<h2>${esc(d.name)}</h2>${bars(s)}${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join("")}${ex.map(x=>{const i=x.id,n=esc(x.data().title||i.toUpperCase());return done.includes(i)?`<div class="c">${n} ✓</div>`:`<button data-q="${i}">${n}</button>`}).join("")}`);
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q))}
-function quiz(uid,id){show(Q[id].q.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<select id="a${i}"><option value="">Choisir…</option>${[..."ABCD"].map((l,j)=>`<option value="${l}">${l}) ${q[j+1]}</option>`).join("")}</select></div>`).join("")+`<button id="send">${T("إرسال (مرة واحدة فقط)","Envoyer (une seule fois)")}</button>`);
-$("send").onclick=()=>{const a=Q[id].q.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(route,fail)}}
+async function quiz(uid,id){const Qn=await qs(id);show(Qn.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<select id="a${i}"><option value="">Choisir…</option>${[..."ABCD"].map((l,j)=>`<option value="${l}">${l}) ${q[j+1]}</option>`).join("")}</select></div>`).join("")+`<button id="send">${T("إرسال (مرة واحدة فقط)","Envoyer (une seule fois)")}</button>`);
+$("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(route,fail)}}
 async function teacher(){const list=(await F.getDocs(col("students"))).docs;let cards="";
 for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button>${cards}
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button>${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><input id="id" dir="ltr" placeholder="UID"><input id="nm" placeholder="${T("الاسم","Nom")}"><button id="add">${T("إضافة","Ajouter")}</button>
 <h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="Exercice 10"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
+$("bk").onclick=()=>bank(list).catch(fail);
+$("see").onclick=()=>questions().catch(fail);
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("exercises",i),{on:true}),F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>alert("✓"),fail)};
 $("add").onclick=()=>{const id=$("id").value.trim(),name=$("nm").value.trim();if(id&&name)F.setDoc(doc("students",id),{name},{merge:true}).then(route,fail)};
 $("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)}}
+async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
+const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${T(SK[q[5]][0],SK[q[5]][1])}</div></div>`).join("")}
+show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick=route;scrollTo(0,0)}
+async function bank(list){const b=(await F.getDocs(col("bank"))).docs.map(x=>({id:x.id,...x.data()})).sort((x,y)=>x.s-y.s||x.l-y.l);
+const L=[T("سهل","Facile"),T("متوسط","Moyen"),T("صعب","Difficile")];
+show(`<button id="back">${T("رجوع","Retour")}</button><div class="c">${T("استيراد ملف banque.json (مرة واحدة)","Importer banque.json")}<input type="file" id="f" accept=".json"></div>
+<select id="to"><option value="all">${T("كل التلاميذ","Tous")}</option>${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select>
+<select id="lv"><option value="0">${T("مزيج","Mélange")}</option>${L.map((n,i)=>`<option value="${i+1}">${n}</option>`).join("")}<option value="auto">${T("حسب مستوى التلميذ","Selon l’élève")}</option></select>
+<input id="n" type="number" min="1" value="6"><button id="sug">${T("اقترح لي","Proposer")}</button>
+${b.map((q,i)=>`<label class="c q" style="display:block"><input type="checkbox" data-i="${i}" style="width:auto"> ${esc(q.t)}<div>${q.o.map((o,j)=>"ABCD"[j]+") "+esc(o)+(q.k=="ABCD"[j]?" ✅":"")).join("<br>")}</div><div dir="${T("rtl","ltr")}">${L[q.l-1]}، ${T(SK[q.s][0],SK[q.s][1])}</div></label>`).join("")}
+<input id="ti" placeholder="${T("عنوان الواجب","Titre")}"><button id="snd">${T("إرسال المختار","Envoyer la sélection")}</button>`);
+const boxes=[...document.querySelectorAll("[data-i]")];$("back").onclick=route;
+$("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());await Promise.all(a.map((q,i)=>F.setDoc(doc("bank","b"+(i+1)),q)));bank(list)}catch(x){fail(x)}};
+$("sug").onclick=async()=>{let l=$("lv").value;if(l=="auto"){if($("to").value=="all")return alert(T("اختر تلميذاً أولاً","Choisis un élève"));const{s}=await results($("to").value);const g=s.reduce((a,x)=>a+x[0],0),m=s.reduce((a,x)=>a+x[1],0),p=m?g/m:0;l=p<.5?1:p<=.75?2:3}
+boxes.forEach(c=>c.checked=false);boxes.filter(c=>l==0||b[c.dataset.i].l==l).sort(()=>Math.random()-.5).slice(0,+$("n").value).forEach(c=>c.checked=true);alert(T("تم التعليم على الأسئلة المقترحة، راجعها ثم أرسل","Questions cochées : vérifie puis envoie"))};
+$("snd").onclick=()=>{const p=boxes.filter(c=>c.checked).map(c=>b[c.dataset.i]);if(!p.length)return alert(T("اختر سؤالاً على الأقل","Choisis des questions"));
+const id="ex"+Date.now();F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to:$("to").value,q:p.map(({t,o,s,l})=>({t,o,s,l}))})).then(()=>{alert("✓");route()},fail)}}
 function route(){const u=auth.currentUser;if(!u)return login();(u.uid==TEACHER?teacher():student(u.uid)).catch(fail)}
 A.onAuthStateChanged(auth,route);
 </script></body></html>
