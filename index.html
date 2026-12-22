@@ -1,11 +1,30 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi BAC</title>
 <style>
-body{margin:0;background:#eef2f6;color:#15233b;font:16px/1.6 Tahoma,Arial,sans-serif}
-main{max-width:480px;margin:auto;padding:16px}
-input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:11px;border:1px solid #8a9ab0;border-radius:8px}
-button{background:#14467a;color:#fff;border:0}button.alt{background:#fff;color:#15233b;border:1px solid #8a9ab0}
-.c{background:#fff;border-radius:10px;padding:10px 14px;margin:8px 0}
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+:root{--bg:#f3f5fb;--card:#fff;--ink:#1e2a44;--muted:#64748b;--brand:#4f46e5;--brand2:#7c3aed;--line:#dfe3ee}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Cairo,Tahoma,Arial,sans-serif}
+main{max-width:520px;margin:auto;padding:18px 16px 40px}
+h1{font-size:26px;text-align:center;margin:18px 0 22px;color:var(--brand)}
+h2{font-size:22px;margin:14px 0 10px}
+h3{font-size:17px;margin:22px 4px 6px;color:var(--muted)}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box;margin:6px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+input[type=checkbox]{width:auto;margin:0 0 0 6px;padding:0;accent-color:var(--brand);box-shadow:none}
+button{font:inherit;font-weight:700;width:100%;box-sizing:border-box;margin:6px 0;padding:12px 14px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(79,70,229,.25);transition:transform .08s}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.alt{background:#fff;color:var(--brand);border:1px solid var(--line);box-shadow:none}
+.c{background:var(--card);border-radius:16px;padding:14px 16px;margin:10px 0;box-shadow:0 2px 10px rgba(15,23,42,.06)}
 .q{direction:ltr;text-align:left}
+a{color:var(--brand)}
+progress{width:100%;height:10px;border-radius:99px;overflow:hidden;accent-color:var(--brand)}
+img{border-radius:12px}
+details summary{cursor:pointer;color:var(--brand);font-weight:700;margin:6px 0}
+table{font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+button.tile{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:0;padding:12px;border-radius:18px;font-size:16px;line-height:1.4;word-break:break-word}
+button.tile.alt{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.sq{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:18px;padding:12px;font-size:15px;line-height:1.4;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,23,42,.06)}
 </style></head><body><main id="app">…</main>
 <script type="module">
 const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
@@ -136,6 +155,7 @@ const s=SK.map(()=>[0,0]);
 for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;const q=await qs(x.id);if(!k||!q)continue;q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
 for(const n of d.notes||[]){s[n.skill][0]+=n.score/4;s[n.skill][1]+=5}
 return{d,s,done:subs.map(x=>x.id)}}
+const weakTiles=s=>{if(!s.some(x=>x[1]))return"";const w=s.map((x,i)=>x[1]&&pct(x)<=75?i:-1).filter(i=>i>=0);return w.length?`<h3>${T("نقاط الضعف","Points faibles")}</h3><div class="tiles">${w.map(i=>`<div class="sq" style="background:#fff7ed;border-color:#b45309;color:#92400e"><b style="font-weight:700">${T(SK[i][0],SK[i][1])}</b><span>${Math.round(pct(s[i]))}%</span></div>`).join("")}</div>`:`<div class="c" style="border:2px solid #15803d">${T("لا نقاط ضعف حتى الآن","Aucun point faible")}</div>`};
 const bars=s=>s.map(([g,n],i)=>{if(!n)return"";const p=Math.round(100*g/n);return`<div class="c">${T(SK[i][0],SK[i][1])}: <b>${p}% ${p<50?T("يحتاج مراجعة","À revoir"):p<=75?T("في طور الإتقان","En cours"):T("متقن","Acquis")}</b>${p<=75?`<br>${T("تمارين للمراجعة","Exercices à refaire")}: ${SK[i][2]}`:""}<progress max="100" value="${p}" style="width:100%"></progress></div>`}).join("");
 const solBox=o=>o?`<div class="c" style="border:2px solid #15803d"><b>${T("الحل النموذجي","Corrigé")}</b>${o.text?`<div class="q" style="white-space:pre-wrap">${esc(o.text)}</div>`:""}${o.file?(String(o.file).startsWith("data:image/")?`<img src="${esc(o.file)}" style="width:100%">`:`<a href="${esc(o.file)}" download="corrige.pdf">PDF</a>`):""}${o.r?`<div dir="rtl" lang="ar" style="color:#b91c1c;font-weight:bold;font-size:18px;border-right:6px solid #b91c1c;background:#fef2f2;padding:6px 10px;margin:10px 0 4px">${T("القواعد المستعملة","Règles utilisées")}: ${esc(o.r)}</div>`:""}</div>`:"";
 // نموذج إرسال الحل لتمرين ملف (صورة/PDF/نص)
@@ -152,12 +172,12 @@ const sk="seen_"+uid,seen=getSeen(sk),exMs=id=>/^ex\d{13}/.test(id)?+id.slice(2,
 items=[...todo.map(x=>({k:"e:"+x.id,ms:exMs(x.id),t:T("تمرين جديد","Nouvel exercice")+": "+(x.data().title||x.id.toUpperCase()),go:"c_"+x.id})),
 ...(d.notes||[]).map(n=>({k:"n:"+n.ex,ms:n.at||0,t:T("تصحيح","Correction")+": "+n.ex+" ("+n.score+"/20)",go:"notes"})),
 ...Object.entries(d.sols||{}).map(([id,o])=>({k:"s:"+id,ms:o.at||0,t:T("الحل النموذجي","Corrigé")+": "+(ex.find(x=>x.id==id)?.data().title||id),sol:id}))].filter(x=>x.ms>(seen[x.k]||0)).sort((a,b)=>b.ms-a.ms),
-nb=items.length?bellBox(items.length,T("جديد من الأستاذ","Nouveautés du professeur"),items.slice(0,6).map(x=>`<button class="alt" data-nk="${esc(x.k)}" data-nm="${x.ms}" data-go="${x.go||""}" data-sol="${x.sol||""}">${esc(x.t)}</button>`).join(""),items.length-6):"";
-show(`<h2>${esc(d.name)}</h2>${nb}${weakBox(s)}${bars(s)}<span id="notes"></span>${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b>${n.qs?"<br>"+n.qs.map((v,i)=>`${T("س","Q")}${i+1} ${v==1?"✅":v==.5?"🟡":"❌"}`).join(" · "):""}<br>${esc(n.comment)}</div>`).join("")}
-${todo.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());
-if(isFile(i,e))return`<div class="c" id="c_${i}">${n}${attach(e)}${fileBlock(i,false)}${solBox(d.sols?.[i])}</div>`;
-return`<button data-q="${i}">${n}</button>`}).join("")}
-${fin.length?`<button class="alt" id="solved">📚 ${T("التمارين التي حللتها","Exercices déjà faits")} (${fin.length})</button>`:""}`);
+nb=items.length?`<div id="nb"><h3>${T("جديد من الأستاذ","Nouveautés du professeur")} (${items.length})</h3><div class="tiles">${items.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-nk="${esc(x.k)}" data-nm="${x.ms}" data-go="${x.go||""}" data-sol="${x.sol||""}">${esc(x.t)}</button>`).join("")}</div>${items.length>6?`<p>+${items.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
+show(`<h2>${esc(d.name)}</h2>${nb}${weakTiles(s)}${bars(s)}<span id="notes"></span>${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b>${n.qs?"<br>"+n.qs.map((v,i)=>`${T("س","Q")}${i+1} ${v==1?"✅":v==.5?"🟡":"❌"}`).join(" · "):""}<br>${esc(n.comment)}</div>`).join("")}
+<div class="tiles">${todo.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());
+if(isFile(i,e))return`<div class="c" style="grid-column:1/-1" id="c_${i}">${n}${attach(e)}${fileBlock(i,false)}${solBox(d.sols?.[i])}</div>`;
+return`<button class="tile" data-q="${i}">${n}</button>`}).join("")}
+${fin.length?`<button class="tile alt" id="solved">📚 ${T("التمارين التي حللتها","Exercices déjà faits")} (${fin.length})</button>`:""}</div>`);
 $("out").insertAdjacentHTML("beforebegin",`<button class="alt" id="chg">${T("تغيير كلمة السر","Changer le mot de passe")}</button>`);$("chg").onclick=changePwd;
 if($("solved"))$("solved").onclick=()=>solvedPage(uid).catch(fail);
 bindFile(uid);
@@ -181,8 +201,8 @@ $("qb").onclick=route;
 $("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(()=>review(uid,id)).catch(fail)}}
 async function teacher(){const list=await activeStudents();let cards="";
 for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${weakBox(r.s)}${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
-const inb=await inbox(list),nb=inb.length?bellBox(inb.length,T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves"),inb.slice(0,6).map(x=>`<button class="alt" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)} — ${esc(x.t)}</button>`).join(""),inb.length-6):"";
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<button class="alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="alt" id="lst">📋 ${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button>${cards}
+const inb=await inbox(list),nb=inb.length?`<div id="nb"><h3>${T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves")} (${inb.length})</h3><div class="tiles">${inb.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)}<br>${esc(x.t)}</button>`).join("")}</div>${inb.length>6?`<p>+${inb.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button></div>${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
 <h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="${T("اسم التمرين (كما أرسلته)","Titre de l’exercice")}"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
 $("bk").onclick=()=>bank(list).catch(fail);
