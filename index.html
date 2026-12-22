@@ -1,0 +1,65 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi BAC</title>
+<style>
+body{margin:0;background:#eef2f6;color:#15233b;font:16px/1.6 Tahoma,Arial,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:11px;border:1px solid #8a9ab0;border-radius:8px}
+button{background:#14467a;color:#fff;border:0}button.alt{background:#fff;color:#15233b;border:1px solid #8a9ab0}
+.c{background:#fff;border-radius:10px;padding:10px 14px;margin:8px 0}
+.q{direction:ltr;text-align:left}
+</style></head><body><main id="app">…</main>
+<script type="module">
+const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+const {initializeApp}=await import(V+"app.js");
+const A=await import(V+"auth.js"),F=await import(V+"firestore.js");
+const app=initializeApp({apiKey:"AIzaSyB0TByu4Q31NJhsp8aDXVTDLNx7pksPhIM",authDomain:"suivi-bac2026.firebaseapp.com",projectId:"suivi-bac2026",appId:"1:103566338078:web:f085536aefa55823c7660f"});
+const auth=A.getAuth(app),db=F.getFirestore(app),TEACHER="6siCBTQCFzfOAoSngEKQk9s2SWW2";
+let lang=localStorage.getItem("l")||"ar";
+const T=(a,f)=>lang=="ar"?a:f;
+const SK=[["الشكل الجبري","Forme algébrique","1, 2, 3, 4"],["المعيار والعمدة","Module et argument","6, 7"],["الشكل المثلثي والأسي","Formes trigonométrique et exponentielle","8, 9, 15"],["المعادلات","Équations et polynômes","11, 12, 14, 16"],["طبيعة المثلثات","Nature des figures","10, 18"],["مجموعات النقط","Ensembles de points","10, 13"],["المتتاليات","Suites","synthèse 12"]];
+// [سؤال, A, B, C, D, المهارة]
+const Q={qcm1:{q:[
+["Si π/2 est un argument de z, alors","z̄ = 1/z","z̄ = −z","z z̄ = i","z̄ = z",1],
+["Si z = −1 + 2e^(iπ/3), la forme exponentielle de z est","e^(iπ/2)","√3 e^(iπ/2)","i√3 e^(iπ/3)","(−1+√3) e^(iπ/3)",2],
+["Si z + |z| = 2 + 4i, alors","z = −3+4i","z = −3−4i","z = 4i","z = −4+3i",0],
+["Si z = (1−i) e^(iπ/6), alors","arg z = π/2 + π/6","arg z = π + π/6","arg z = π/6","arg z = −π/12",1],
+["Si z = 4 + (1−5i)i, la partie réelle de z est","9","8","4","−1",0],
+["z₁ = √2 e^(iπ/4), z₂ = −2 e^(iπ/2). z₂/z₁ est égal à","√2 e^(3iπ/4)","√2 e^(iπ/4)","−1−i","1−i",2]]},
+qcm2:{q:[
+["La forme algébrique de (2+5i)/(3−2i) est","2+5i","−4/13 + 19i/13","16/13 + 19i/13","6/5 + 2i",0],
+["Le module de (2−2i√3)² / ((1+i)(2i)³) est","√2/3","4/√2","1/8","√2",1],
+["Si π/4 est un argument de z, alors z³ e^(iπ/4) est","réel positif","imaginaire pur","réel négatif","d’argument π/4",2],
+["Si (z_A−z_B)/(z_A−z_C) = −1/2 + i√3/2, le triangle ABC est","isocèle non rectangle","équilatéral","rectangle isocèle","rectangle non isocèle",4],
+["|(z−1+2i)/(2+3i)| = √13. L’ensemble des points M est","un cercle","une médiatrice","une droite privée d’un point","un cercle privé de deux points",5],
+["n ∈ ℕ*, θ ∈ ℝ*. La forme algébrique de (e^(iθ))ⁿ est","cos(nθ)+i sin(nθ)","cos(θⁿ)+i sin(θⁿ)","n cosθ + i n sinθ","e^(inθ)",2]]}};
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const doc=(...p)=>F.doc(db,...p),col=(...p)=>F.collection(db,...p);
+function show(h,out=true){document.documentElement.dir=T("rtl","ltr");document.documentElement.lang=lang;
+$("app").innerHTML=`<button class="alt" id="lg">${T("Français","العربية")}</button>`+h+(out?`<button class="alt" id="out">${T("خروج","Déconnexion")}</button>`:"");
+$("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};if(out)$("out").onclick=()=>A.signOut(auth)}
+const fail=e=>alert(T("تعذر التنفيذ: ","Échec : ")+(e.code||e.message));
+function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="eleve01"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
+$("go").onclick=()=>{let u=$("u").value.trim().toLowerCase();if(!u.includes("@"))u+="@suivi-bac.app";A.signInWithEmailAndPassword(auth,u,$("p").value).catch(fail)}}
+async function results(uid){const subs=(await F.getDocs(col("students",uid,"submissions"))).docs,d=(await F.getDoc(doc("students",uid))).data();
+const s=SK.map(()=>[0,0]);
+for(const x of subs){const k=(await F.getDoc(doc("answerKeys",x.id))).data()?.k;if(!k||!Q[x.id])continue;Q[x.id].q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}
+for(const n of d.notes||[]){s[n.skill][0]+=n.score/4;s[n.skill][1]+=5}
+return{d,s,done:subs.map(x=>x.id)}}
+const bars=s=>s.map(([g,n],i)=>{if(!n)return"";const p=Math.round(100*g/n);return`<div class="c">${T(SK[i][0],SK[i][1])}: <b>${p}% ${p<50?T("يحتاج مراجعة","À revoir"):p<=75?T("في طور الإتقان","En cours"):T("متقن","Acquis")}</b>${p<=75?`<br>${T("تمارين للمراجعة","Exercices à refaire")}: ${SK[i][2]}`:""}<progress max="100" value="${p}" style="width:100%"></progress></div>`}).join("");
+async function student(uid){const snap=await F.getDoc(doc("students",uid));
+if(!snap.exists())return show(`<p>${T("لم يُفعَّل حسابك بعد. أخبر الأستاذ.","Compte pas encore activé.")}</p>`);
+const ex=(await F.getDocs(col("exercises"))).docs.map(x=>x.id),{d,s,done}=await results(uid);
+show(`<h2>${esc(d.name)}</h2>${bars(s)}${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join("")}${ex.filter(i=>Q[i]).map(i=>done.includes(i)?`<div class="c">${i.toUpperCase()} ✓</div>`:`<button data-q="${i}">${i.toUpperCase()}</button>`).join("")}`);
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q))}
+function quiz(uid,id){show(Q[id].q.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<select id="a${i}"><option value="">Choisir…</option>${[..."ABCD"].map((l,j)=>`<option value="${l}">${l}) ${q[j+1]}</option>`).join("")}</select></div>`).join("")+`<button id="send">${T("إرسال (مرة واحدة فقط)","Envoyer (une seule fois)")}</button>`);
+$("send").onclick=()=>{const a=Q[id].q.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(route,fail)}}
+async function teacher(){const list=(await F.getDocs(col("students"))).docs;let cards="";
+for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button>${cards}
+<h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><input id="id" dir="ltr" placeholder="UID"><input id="nm" placeholder="${T("الاسم","Nom")}"><button id="add">${T("إضافة","Ajouter")}</button>
+<h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="Exercice 10"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
+$("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("exercises",i),{on:true}),F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>alert("✓"),fail)};
+$("add").onclick=()=>{const id=$("id").value.trim(),name=$("nm").value.trim();if(id&&name)F.setDoc(doc("students",id),{name},{merge:true}).then(route,fail)};
+$("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)}}
+function route(){const u=auth.currentUser;if(!u)return login();(u.uid==TEACHER?teacher():student(u.uid)).catch(fail)}
+A.onAuthStateChanged(auth,route);
+</script></body></html>
