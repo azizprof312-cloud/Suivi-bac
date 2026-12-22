@@ -174,7 +174,7 @@ items=[...todo.map(x=>({k:"e:"+x.id,ms:exMs(x.id),t:T("تمرين جديد","Nou
 ...Object.entries(d.sols||{}).map(([id,o])=>({k:"s:"+id,ms:o.at||0,t:T("الحل النموذجي","Corrigé")+": "+(ex.find(x=>x.id==id)?.data().title||id),sol:id}))].filter(x=>x.ms>(seen[x.k]||0)).sort((a,b)=>b.ms-a.ms),
 nb=items.length?`<div id="nb"><h3>${T("جديد من الأستاذ","Nouveautés du professeur")} (${items.length})</h3><div class="tiles">${items.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-nk="${esc(x.k)}" data-nm="${x.ms}" data-go="${x.go||""}" data-sol="${x.sol||""}">${esc(x.t)}</button>`).join("")}</div>${items.length>6?`<p>+${items.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
 show(`<h2>${esc(d.name)}</h2>${nb}${weakTiles(s)}${bars(s)}<span id="notes"></span>${(d.notes||[]).map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b>${n.qs?"<br>"+n.qs.map((v,i)=>`${T("س","Q")}${i+1} ${v==1?"✅":v==.5?"🟡":"❌"}`).join(" · "):""}<br>${esc(n.comment)}</div>`).join("")}
-<div class="tiles">${todo.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());
+${(d.msgs||[]).length?`<h3>${T("ملاحظات الأستاذ","Remarques du professeur")}</h3>`+(d.msgs||[]).slice().reverse().map(m=>`<div class="c" style="border-right:4px solid #4f46e5">${esc(m.text)}</div>`).join(""):""}<div class="tiles">${todo.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase());
 if(isFile(i,e))return`<div class="c" style="grid-column:1/-1" id="c_${i}">${n}${attach(e)}${fileBlock(i,false)}${solBox(d.sols?.[i])}</div>`;
 return`<button class="tile" data-q="${i}">${n}</button>`}).join("")}
 ${fin.length?`<button class="tile alt" id="solved">📚 ${T("التمارين التي حللتها","Exercices déjà faits")} (${fin.length})</button>`:""}</div>`);
@@ -209,7 +209,7 @@ async function quiz(uid,id){const Qn=await qs(id);show(`<button class="alt" id="
 $("qb").onclick=route;
 $("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(()=>review(uid,id)).catch(fail)}}
 async function teacher(){const list=await activeStudents();let cards="";
-for(const x of list){const r=await results(x.id);cards+=`<h3>${esc(r.d.name)}</h3>${weakBox(r.s)}${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
+for(const x of list){const r=await results(x.id);cards+=`<button class="alt" data-sd="${x.id}">${esc(r.d.name)} ›</button>${weakBox(r.s)}${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}${bars(r.s)||T("<p>لا نتائج بعد</p>","<p>Aucun résultat</p>")}`}
 const inb=await inbox(list),nb=inb.length?`<div id="nb"><h3>${T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves")} (${inb.length})</h3><div class="tiles">${inb.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)}<br>${esc(x.t)}</button>`).join("")}</div>${inb.length>6?`<p>+${inb.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
 show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button></div>${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
@@ -219,6 +219,7 @@ $("hw").onclick=()=>homework(list).catch(fail);
 $("pb").onclick=()=>problems(list).catch(fail);
 $("lst").onclick=()=>studentList().catch(fail);
 $("wkt").onclick=()=>weakOverview(list).catch(fail);
+document.querySelectorAll("[data-sd]").forEach(b=>b.onclick=()=>studentDetail(b.dataset.sd).catch(fail));
 document.querySelectorAll("[data-w]").forEach(c=>c.onclick=()=>sendWeak(c.dataset.w,list).catch(fail));
 $("see").onclick=()=>questions().catch(fail);
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("exercises",i),{on:true}),F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>alert("✓"),fail)};
@@ -226,6 +227,30 @@ $("add").onclick=()=>addStudents($("nm").value.split("\n").map(x=>x.trim()).filt
 $("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)};
 document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{markSeen("seen_t",b.dataset.tk,b.dataset.tm);(b.dataset.tf=="1"?gradePage(b.dataset.tu,b.dataset.ti):review(b.dataset.tu,b.dataset.ti)).catch(fail)});
 if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));$("nb").remove()}}
+// صفحة تفاصيل التلميذ للأستاذ: ما أنجزه، ما لم ينجزه، نقاط الضعف، التصحيحات، وإرسال ملاحظات
+async function studentDetail(uid){
+const sd=(await F.getDoc(doc("students",uid))).data(),{s,done}=await results(uid);
+const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>[undefined,"all",uid].includes(x.data().to));
+const dn=ex.filter(x=>done.includes(x.id)),td=ex.filter(x=>!done.includes(x.id));
+const tiles=[...dn.map(x=>{const i=x.id,e=x.data();return`<button class="tile alt" data-rv="${i}" data-rt="${isFile(i,e)?1:0}">${esc(e.title||i.toUpperCase())}<br><span style="color:#15803d">✓ ${T("أنجز","Fait")}</span></button>`}),
+...td.map(x=>{const e=x.data();return`<div class="sq" style="color:#b91c1c;border-color:#b91c1c">${esc(e.title||x.id.toUpperCase())}<br>✗ ${T("لم ينجز","Non fait")}</div>`})].join("");
+const msgs=sd.msgs||[],notes=sd.notes||[];
+show(`<button id="bk">${T("رجوع","Retour")}</button>
+<h2>${esc(sd.name)}</h2>
+<div class="c"><b>${T("رقم الدخول","Identifiant")}:</b> <span dir="ltr">${esc(sd.u||"")}</span></div>
+${weakBox(s)}${bars(s)}
+<h3>${T("ما أنجزه وما لم ينجزه","Travail fait et non fait")} (${dn.length}/${ex.length})</h3>
+<div class="tiles">${tiles||`<p>${T("لا توجد تمارين بعد","Aucun exercice pour l’instant")}</p>`}</div>
+<h3>${T("التصحيحات","Corrections")}</h3>
+${notes.length?notes.map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><br>${esc(n.comment)}</div>`).join(""):`<p>${T("لا توجد تصحيحات بعد","Aucune correction")}</p>`}
+<h3>${T("إرسال ملاحظة للتلميذ","Envoyer une remarque")}</h3>
+<div class="c"><textarea id="msg" rows="3" placeholder="${T("اكتب ملاحظتك","Écris ta remarque")}"></textarea><button id="sm">${T("إرسال","Envoyer")}</button></div>
+<h3>${T("الملاحظات المرسلة","Remarques envoyées")}</h3>
+${msgs.length?msgs.slice().reverse().map(m=>`<div class="c">${esc(m.text)}<div style="font-size:12px;color:var(--muted)">${new Date(m.at).toLocaleDateString("fr-FR")}</div></div>`).join(""):`<p>${T("لا توجد ملاحظات بعد","Aucune remarque")}</p>`}`);
+$("bk").onclick=route;
+document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>(b.dataset.rt=="1"?gradePage(uid,b.dataset.rv):review(uid,b.dataset.rv)).catch(fail));
+$("sm").onclick=async()=>{const t=$("msg").value.trim();if(!t)return alert(T("اكتب الملاحظة","Écris la remarque"));try{await F.updateDoc(doc("students",uid),{msgs:F.arrayUnion({text:t,at:Date.now()})});studentDetail(uid).catch(fail)}catch(e){fail(e)}};
+scrollTo(0,0)}
 // للأستاذ: إرسال تمارين نقاط الضعف لكل تلميذ
 async function weakOverview(list){const rows=await Promise.all(list.map(async x=>({x,r:await results(x.id)})));
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</h2>`+rows.map(({x,r})=>{const w=r.s.map((v,i)=>v[1]&&pct(v)<=75?i:-1).filter(i=>i>=0);return`<div class="c"><b>${esc(r.d.name)}</b><div class="tiles">${w.length?w.map(i=>`<div class="sq" style="background:#fff7ed;border-color:#b45309;color:#92400e">${T(SK[i][0],SK[i][1])}<span>${Math.round(pct(r.s[i]))}%</span></div>`).join(""):`<p>${T("لا نقاط ضعف","Aucun point faible")}</p>`}</div>${w.length?`<button data-w="${x.id}">${T("إرسال تمارين نقاط الضعف","Envoyer exercices ciblés")}</button>`:""}</div>`}).join(""));
