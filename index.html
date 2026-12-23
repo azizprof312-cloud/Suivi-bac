@@ -54,7 +54,6 @@ const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>
 const doc=(...p)=>F.doc(db,...p),col=(...p)=>F.collection(db,...p);
 // التمرين يظهر للتلميذ فقط إذا أرسله الأستاذ إليه صراحة
 const forMe=(x,uid)=>x.data().to===uid;
-const myEx=uid=>F.query(col("exercises"),F.where("to","==",uid));
 let atHome=false,stack=[],cur=null,restoring=false;
 function show(h,out=true){const hmBtn=(out&&!atHome&&auth.currentUser&&auth.currentUser.uid!=TEACHER)?`<button class="alt" id="hm">${T("الصفحة الرئيسية","Accueil")}</button>`:"";atHome=false;document.documentElement.dir=T("rtl","ltr");document.documentElement.lang=lang;
 $("app").innerHTML=`<button class="alt" id="lg">${T("Français","العربية")}</button>`+hmBtn+h+(out?`<button class="alt" id="out">${T("خروج","Déconnexion")}</button>`:"");
@@ -178,7 +177,7 @@ c.disabled=true;await F.setDoc(doc("students",uid,"submissions",i),d);alert("✓
 // ترقيم التمارين حسب ترتيب الإرسال للتلميذ: تمرين 1، تمرين 2...
 const exMsT=id=>/^ex\d{13}/.test(id)?+id.slice(2,15):0;
 const lab=n=>T("تمرين ","Exercice ")+n;
-async function numbering(uid){const ex=(await F.getDocs(myEx(uid))).docs.filter(x=>!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));return new Map(ex.map((x,i)=>[x.id,i+1]))}
+async function numbering(uid){const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>forMe(x,uid)&&!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));return new Map(ex.map((x,i)=>[x.id,i+1]))}
 // صفحة الملاحظات التي أرسلها الأستاذ: عند قراءتها ينتقل التمرين المرتبط إلى خانة التمارين التي حاولتها
 async function notePage(uid){const sd=(await F.getDoc(doc("students",uid))).data(),msgs=sd.msgs||[],unread=msgs.filter(m=>!m.read),num=await numbering(uid);
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("ملاحظة أرسلها الأستاذ","Remarque du professeur")}</h2>`+(unread.length?unread.map(m=>`<div class="c">${m.ex&&num.has(m.ex)?`<b>${lab(num.get(m.ex))}</b><br>`:""}${esc(m.text)}</div>`).join(""):`<p>${T("لا توجد ملاحظات جديدة","Aucune nouvelle remarque")}</p>`));
@@ -187,7 +186,7 @@ if(unread.length){const ids=unread.map(m=>m.ex).filter(Boolean),upd={msgs:msgs.m
 async function student(uid){const snap=await F.getDoc(doc("students",uid));
 if(!snap.exists())return show(`<p>${T("لم يُفعَّل حسابك بعد. أخبر الأستاذ.","Compte pas encore activé.")}</p>`);
 if(snap.data().u&&typed===firstPwd(snap.data().name,snap.data().u))return changePwd();
-const exD=(await F.getDocs(myEx(uid))).docs.filter(x=>!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id)),
+const exD=(await F.getDocs(col("exercises"))).docs.filter(x=>forMe(x,uid)&&!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id)),
 {d,s,done}=await results(uid),readEx=d.readEx||[],num=new Map(exD.map((x,i)=>[x.id,i+1])),
 todo=exD.filter(x=>!done.includes(x.id)&&!readEx.includes(x.id)),todoR=todo.filter(x=>x.data().req),todoO=todo.filter(x=>!x.data().req),newO=todoO.filter(x=>!JSON.parse(localStorage.getItem("sx_"+uid)||"[]").includes(x.id)),tried=exD.filter(x=>done.includes(x.id)||readEx.includes(x.id)),
 unread=(d.msgs||[]).filter(m=>!m.read),sk="seen_"+uid,seen=getSeen(sk),
@@ -221,7 +220,7 @@ return pool.length}
 // صفحة نسب الإتقان (تظهر عند الضغط عليها فقط)
 async function masteryPage(uid,back=route){const{s}=await results(uid);show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("نسب الإتقان","Taux de maîtrise")}</h2>${bars(s)}`);$("bk").onclick=back;scrollTo(0,0)}
 // تمارين المهارة الضعيفة المرسلة للتلميذ
-async function weakPage(uid,sk){const ex=(await F.getDocs(myEx(uid))).docs,{done}=await results(uid);
+async function weakPage(uid,sk){const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>forMe(x,uid)),{done}=await results(uid);
 const mine=ex.filter(x=>{const e=x.data();return e.q?e.q.some(q=>q.s==sk):e.s==sk});
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("نقاط الضعف","Points faibles")}: ${T(SK[sk][0],SK[sk][1])}</h2>`+(mine.length?`<div class="tiles">${mine.map(x=>{const i=x.id,e=x.data(),n=esc(e.title||i.toUpperCase()),dn=done.includes(i),tag=dn?"<br>✓":"";return isFile(i,e)?`<button class="tile${dn?" alt":""}" data-fo="${i}">${n}${tag}</button>`:`<button class="tile${dn?" alt":""}" data-q="${i}">${n}${tag}</button>`}).join("")}</div>`:`<p>${T("لا توجد تمارين لهذه المهارة بعد","Aucun exercice pour cette compétence")}</p>`));
 $("bk").onclick=route;
@@ -230,7 +229,7 @@ document.querySelectorAll("[data-fo]").forEach(b=>b.onclick=()=>filePage(uid,b.d
 scrollTo(0,0)}
 // صفحة التمارين التي أجاب عنها التلميذ
 // التمارين التي حاولها التلميذ (أو قرأ ملاحظتها): مع الملاحظات وإعادة المحاولة
-async function solvedPage(uid){const sd=(await F.getDoc(doc("students",uid))).data(),num=await numbering(uid),{done}=await results(uid),readEx=sd.readEx||[],ex=(await F.getDocs(myEx(uid))).docs.filter(x=>num.has(x.id)),tried=ex.filter(x=>done.includes(x.id)||readEx.includes(x.id));
+async function solvedPage(uid){const sd=(await F.getDoc(doc("students",uid))).data(),num=await numbering(uid),{done}=await results(uid),readEx=sd.readEx||[],ex=(await F.getDocs(col("exercises"))).docs.filter(x=>num.has(x.id)),tried=ex.filter(x=>done.includes(x.id)||readEx.includes(x.id));
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("التمارين التي حاولتها سابقاً","Exercices déjà tentés")}</h2>`+(tried.length?tried.map(x=>{const i=x.id,e=x.data(),note=(sd.notes||[]).find(n=>n.ex==e.title),mm=(sd.msgs||[]).filter(m=>m.ex==i),ok=done.includes(i);
 return`<div class="c"><b>${lab(num.get(i))}</b>${ok?"":` <span style="color:#b45309">(${T("لم يُرسل حل بعد","Pas encore envoyé")})</span>`}${note?`<div style="color:#15803d">${T("العلامة","Note")}: <b>${note.score}/20</b>${note.comment?`<br>${esc(note.comment)}`:""}</div>`:""}${mm.map(m=>`<div style="border-right:4px solid #4f46e5;padding-right:8px;margin-top:6px">${esc(m.text)}</div>`).join("")}<div style="display:flex;gap:8px;margin-top:8px">${isFile(i,e)?`<button data-df="${i}">${T("فتح / إعادة المحاولة","Ouvrir / refaire")}</button>`:`<button data-q="${i}">${T("إعادة المحاولة","Refaire")}</button>${ok?`<button class="alt" data-r="${i}">${T("التصحيح","Correction")}</button>`:""}`}</div></div>`}).join(""):`<p>${T("لا توجد تمارين بعد","Aucun exercice pour l’instant")}</p>`));
 $("bk").onclick=route;
@@ -272,7 +271,7 @@ if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));
 // صفحة تفاصيل التلميذ للأستاذ: ما أنجزه، ما لم ينجزه، نقاط الضعف، التصحيحات، وإرسال ملاحظات
 async function studentDetail(uid){
 const sd=(await F.getDoc(doc("students",uid))).data(),{s,done}=await results(uid);
-const ex=(await F.getDocs(myEx(uid))).docs.filter(x=>!(x.data().hide||[]).includes(uid));
+const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>forMe(x,uid)&&!(x.data().hide||[]).includes(uid));
 const dn=ex.filter(x=>done.includes(x.id)),td=ex.filter(x=>!done.includes(x.id));
 const tiles=[...dn.map(x=>{const i=x.id,e=x.data();return`<button class="tile alt" data-rv="${i}" data-rt="${isFile(i,e)?1:0}">${esc(e.title||i.toUpperCase())}<br><span style="color:#15803d">✓ ${T("أنجز","Fait")}</span></button>`}),
 ...td.map(x=>{const e=x.data();return`<div class="sq" style="color:#b91c1c;border-color:#b91c1c">${esc(e.title||x.id.toUpperCase())}<br>✗ ${T("لم ينجز","Non fait")}</div>`})].join("");
