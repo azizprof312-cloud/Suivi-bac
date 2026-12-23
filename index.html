@@ -29,7 +29,9 @@ button.tile.alt{background:#fff;color:var(--ink);border:1px solid var(--line);bo
 <script type="module">
 const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
 const {initializeApp}=await import(V+"app.js");
-const A=await import(V+"auth.js"),F=await import(V+"firestore.js");
+const A=await import(V+"auth.js"),F0=await import(V+"firestore.js");
+// كل عملية كتابة تمسح الذاكرة المؤقتة، حتى لا تظهر أرقام قديمة بعد أي تغيير
+const F={...F0,setDoc:(...a)=>{cacheClear();return F0.setDoc(...a)},updateDoc:(...a)=>{cacheClear();return F0.updateDoc(...a)},deleteDoc:(...a)=>{cacheClear();return F0.deleteDoc(...a)}};
 const app=initializeApp({apiKey:"AIzaSyB0TByu4Q31NJhsp8aDXVTDLNx7pksPhIM",authDomain:"suivi-bac2026.firebaseapp.com",projectId:"suivi-bac2026",appId:"1:103566338078:web:f085536aefa55823c7660f"});
 const auth=A.getAuth(app),db=F.getFirestore(app),TEACHER="6siCBTQCFzfOAoSngEKQk9s2SWW2";
 let lang=localStorage.getItem("l")||"ar";
@@ -69,6 +71,12 @@ const isFile=(id,e)=>!e.q&&!Q[id];
 const GONE=()=>T("هذا التمرين لم يعد متاحاً","Cet exercice n’est plus disponible");
 const cget=k=>{try{return JSON.parse(localStorage.getItem("cache_"+k))}catch{return null}};
 const cset=(k,v)=>{try{localStorage.setItem("cache_"+k,JSON.stringify(v))}catch{}};
+// الذاكرة المؤقتة للإحصاءات والحلول: مدتها 10 دقائق، ويمسحها كل تغيير أو زر التحديث
+const TTL=10*60*1000;
+function cacheClear(){try{Object.keys(localStorage).forEach(k=>{if(k.startsWith("cache_rc_"))localStorage.removeItem(k)})}catch{}}
+const rget=k=>{try{return JSON.parse(localStorage.getItem("cache_rc_"+k))}catch{return null}};
+const rset=(k,v)=>{try{localStorage.setItem("cache_rc_"+k,JSON.stringify({t:Date.now(),v}))}catch{}};
+const rfresh=c=>c&&Date.now()-c.t<TTL;
 const exCached=async id=>{const c=cget("ex_"+id);if(c)return c;const sn=await F.getDoc(doc("exercises",id)).catch(()=>null);const d=sn&&sn.exists()?sn.data():null;if(d)cset("ex_"+id,d);return d};
 const akCached=async id=>{const c=cget("ak_"+id);if(c)return c;const sn=await F.getDoc(doc("answerKeys",id)).catch(()=>null);const d=sn&&sn.exists()?sn.data():null;if(d)cset("ak_"+id,d);return d};
 const getEx=id=>exCached(id);
@@ -107,8 +115,14 @@ const solOf=(c,e)=>{const o={at:Date.now()};if(c)o.text=c;if(e.s!=null&&HINT[e.s
 const pickStudents=(list,pre)=>`<div class="c"><b>${T("اختر التلاميذ (يمكن أكثر من واحد)","Choisis les élèves (plusieurs possibles)")}</b>${list.map(x=>`<label style="display:block;padding:6px 0"><input type="checkbox" class="stc" value="${x.id}" ${x.id==pre?"checked":""} style="width:auto"> ${esc(x.data().name)}</label>`).join("")}</div>`;
 const chosen=()=>[...document.querySelectorAll(".stc:checked")].map(c=>c.value);
 const bellBox=(n,title,btns,more)=>`<div class="c" id="nb" style="border:2px solid #b91c1c;background:#fef2f2"><b>🔔 ${title}: ${n}</b>${btns}${more>0?`<p>+${more}</p>`:""}<button id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`;
-async function inbox(list){const seen=getSeen("seen_t"),exs=Object.fromEntries((await F.getDocs(col("exercises"))).docs.map(x=>[x.id,x.data()])),out=[];
-for(const u of list)for(const d of (await F.getDocs(col("students",u.id,"submissions"))).docs){const ms=msOf(d.data().at),k=u.id+"/"+d.id;if(ms>(seen[k]||0))out.push({k,ms,uid:u.id,id:d.id,name:u.data().name,t:exs[d.id]?.title||d.id.toUpperCase(),file:!exs[d.id]?.q&&!Q[d.id]})}
+// قائمة الحلول لكل تلميذ: تُقرأ من Firebase مرة، ثم تبقى في الذاكرة المؤقتة
+async function subsCached(uid){const c=rget("subs_"+uid);let rows=rfresh(c)?c.v:null;
+if(!rows){rows=(await F.getDocs(col("students",uid,"submissions"))).docs.map(d=>({id:d.id,d:{...d.data(),at:msOf(d.data().at)}}));rset("subs_"+uid,rows)}
+return rows.map(r=>({id:r.id,data:()=>r.d}))}
+// فهرس التمارين (العنوان وهل هي أسئلة)، يُحفظ مدة 10 دقائق
+async function examsIndex(){const c=rget("exs");if(rfresh(c))return c.v;const v=Object.fromEntries((await F.getDocs(col("exercises"))).docs.map(x=>[x.id,{title:x.data().title,hasQ:!!x.data().q}]));rset("exs",v);return v}
+async function inbox(list){const seen=getSeen("seen_t"),exs=await examsIndex(),out=[];
+for(const u of list)for(const d of await subsCached(u.id)){const ms=msOf(d.data().at),k=u.id+"/"+d.id;if(ms>(seen[k]||0))out.push({k,ms,uid:u.id,id:d.id,name:u.data().name,t:exs[d.id]?.title||d.id.toUpperCase(),file:!exs[d.id]?.hasQ&&!Q[d.id]})}
 return out.sort((a,b)=>b.ms-a.ms)}
 async function solPage(uid,id){const e=await getEx(id);if(!e)return alert(GONE());const d=(await F.getDoc(doc("students",uid))).data();show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${esc(e.title||id)}</h2><div class="c">${attach(e)}</div>${solBox(d.sols?.[id])}`);$("bk").onclick=route;scrollTo(0,0)}
 // التلاميذ الظاهرون فقط، مرتبون حسب الرقم (اسم الدخول)
@@ -168,7 +182,9 @@ $("cp").onclick=()=>navigator.clipboard.writeText(made.join("\n")).then(()=>aler
 const pct=x=>x[1]?100*x[0]/x[1]:null;
 const weakBox=s=>{if(!s.some(x=>x[1]))return"";const w=s.map((x,i)=>x[1]&&pct(x)<=75?`${T(SK[i][0],SK[i][1])}`:"").filter(Boolean);return`<div class="c" style="border:2px solid ${w.length?"#b45309":"#15803d"}"><b>${w.length?T("نقاط الضعف","Points faibles")+" :</b><br>"+w.join("<br>"):T("لا نقاط ضعف حتى الآن","Aucun point faible")+"</b>"}</div>`};
 async function sendWeak(uid,list){const{s}=await results(uid);await problems(list,uid,s.map((x,i)=>x[1]&&pct(x)<=75?i:-1).filter(i=>i>=0))}
-async function results(uid){const subs=await safeDocs(col("students",uid,"submissions")),d=(await F.getDoc(doc("students",uid))).data();
+// نتائج التلميذ: تُحسب من Firebase ثم تُحفظ مدة 10 دقائق
+async function results(uid){const k="res_"+uid,c=rget(k);if(rfresh(c))return c.v;const v=await resultsRaw(uid);rset(k,v);return v}
+async function resultsRaw(uid){const subs=await safeDocs(col("students",uid,"submissions")),d=(await F.getDoc(doc("students",uid))).data();
 const s=SK.map(()=>[0,0]);
 for(const x of subs){try{const k=(await akCached(x.id))?.k;const q=await qs(x.id);if(!k||!q)continue;q.forEach((q,i)=>{s[q[5]][1]++;if(x.data().a[i]==k[i])s[q[5]][0]++})}catch(err){console.error(err)}}
 for(const n of d.notes||[]){s[n.skill][0]+=n.score/4;s[n.skill][1]+=5}
@@ -257,9 +273,10 @@ const reqList=list.flatMap(x=>(x.data().reqs||[]).filter(r=>!r.done).map(r=>({..
 const reqHtml=reqList.length?`<h3>${T("طلبات التلاميذ","Demandes des élèves")} (${reqList.length})</h3>`+reqList.map(r=>`<div class="c"><b>${esc(r.name)}</b>: ${esc(T(SK[r.s][0],SK[r.s][1]))} · ${r.l==0?T("كل المستويات","Tous niveaux"):[T("سهل","Facile"),T("متوسط","Moyen"),T("صعب","Difficile")][r.l-1]}<div style="display:flex;gap:8px"><button data-ra="${r.id}" data-ru="${r.uid}" data-rs="${r.s}" data-rl="${r.l}" data-rn="${r.n||1}">${T("إرسال تلقائي","Envoi automatique")}</button><button data-rq="${r.id}" data-ru="${r.uid}" data-rs="${r.s}">${T("فتح بنك التمارين","Ouvrir la banque")}</button><button class="alt" data-rd="${r.id}" data-ru="${r.uid}">${T("تم","Fait")}</button></div></div>`).join(""):"";
 for(const x of list){const r=await results(x.id);cards+=`<button class="alt" data-sd="${x.id}">${esc(r.d.name)} ›</button>${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}`}
 const inb=await inbox(list),nb=inb.length?`<div id="nb"><h3>${T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves")} (${inb.length})</h3><div class="tiles">${inb.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)}<br>${esc(x.t)}</button>`).join("")}</div>${inb.length>6?`<p>+${inb.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button></div>${reqHtml}${cards}
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="rf">🔄 ${T("تحديث البيانات","Actualiser les données")}</button>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button></div>${reqHtml}${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
 <h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="${T("اسم التمرين (كما أرسلته)","Titre de l’exercice")}"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
+$("rf").onclick=()=>{cacheClear();route()};
 $("bk").onclick=()=>bank(list).catch(fail);
 $("hw").onclick=()=>homework(list).catch(fail);
 $("pb").onclick=()=>problems(list).catch(fail);
