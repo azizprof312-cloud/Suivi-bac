@@ -273,7 +273,7 @@ document.querySelectorAll("[data-w]").forEach(c=>c.onclick=()=>sendWeak(c.datase
 $("see").onclick=()=>questions().catch(fail);
 // الآن: حفظ أجوبة QCM فقط، ثم اختيار التلاميذ الذين يرسل لهم
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>qcmPage(list).catch(fail),fail)};
-$("add").onclick=()=>addStudents($("nm").value.split("\n").map(x=>x.trim()).filter(Boolean)).catch(fail);
+$("add").onclick=()=>{const L=$("nm").value.split("\n").map(x=>x.trim()).filter(Boolean);if(!L.length)return;if(!confirm(T("سيتم إنشاء "+L.length+" تلميذ:\n"+L.join("\n")+"\n\nهل أنت متأكد؟","Créer "+L.length+" élève(s) :\n"+L.join("\n")+"\n\nConfirmer ?")))return;addStudents(L).catch(fail)};
 $("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)};
 document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{markSeen("seen_t",b.dataset.tk,b.dataset.tm);(b.dataset.tf=="1"?gradePage(b.dataset.tu,b.dataset.ti):review(b.dataset.tu,b.dataset.ti)).catch(fail)});
 if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));$("nb").remove()}}
