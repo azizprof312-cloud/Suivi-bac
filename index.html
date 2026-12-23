@@ -25,7 +25,7 @@ table{font-size:15px}
 button.tile{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:0;padding:12px;border-radius:18px;font-size:16px;line-height:1.4;word-break:break-word}
 button.tile.alt{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,23,42,.06)}
 .sq{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:18px;padding:12px;font-size:15px;line-height:1.4;background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(15,23,42,.06)}
-</style></head><body><main id="app">…</main>
+</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script></head><body><main id="app">…</main>
 <script type="module">
 const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
 const {initializeApp}=await import(V+"app.js");
@@ -39,19 +39,19 @@ const T=(a,f)=>lang=="ar"?a:f;
 const SK=[["الشكل الجبري","Forme algébrique","1, 2, 3, 4"],["المعيار والعمدة","Module et argument","6, 7"],["الشكل المثلثي والأسي","Formes trigonométrique et exponentielle","8, 9, 15"],["المعادلات","Équations et polynômes","11, 12, 14, 16"],["طبيعة المثلثات","Nature des figures","10, 18"],["مجموعات النقط","Ensembles de points","10, 13"],["المتتاليات","Suites","synthèse 12"]];
 // [سؤال, A, B, C, D, المهارة]
 const Q={qcm1:{q:[
-["Si π/2 est un argument de z, alors","z̄ = 1/z","z̄ = −z","z z̄ = i","z̄ = z",1],
-["Si z = −1 + 2e^(iπ/3), la forme exponentielle de z est","e^(iπ/2)","√3 e^(iπ/2)","i√3 e^(iπ/3)","(−1+√3) e^(iπ/3)",2],
-["Si z + |z| = 2 + 4i, alors","z = −3+4i","z = −3−4i","z = 4i","z = −4+3i",0],
-["Si z = (1−i) e^(iπ/6), alors","arg z = π/2 + π/6","arg z = π + π/6","arg z = π/6","arg z = −π/12",1],
-["Si z = 4 + (1−5i)i, la partie réelle de z est","9","8","4","−1",0],
-["z₁ = √2 e^(iπ/4), z₂ = −2 e^(iπ/2). z₂/z₁ est égal à","√2 e^(3iπ/4)","√2 e^(iπ/4)","−1−i","1−i",2]]},
+["Si $\\frac{\\pi}{2}$ est un argument de $z$, alors","$\\bar{z} = \\frac{1}{z}$","$\\bar{z} = -z$","$z\\bar{z} = i$","$\\bar{z} = z$",1],
+["Si $z = -1 + 2e^{i\\pi/3}$, la forme exponentielle de $z$ est","$e^{i\\pi/2}$","$\\sqrt{3}\\,e^{i\\pi/2}$","$i\\sqrt{3}\\,e^{i\\pi/3}$","$(-1+\\sqrt{3})\\,e^{i\\pi/3}$",2],
+["Si $z + |z| = 2 + 4i$, alors","$z = -3+4i$","$z = -3-4i$","$z = 4i$","$z = -4+3i$",0],
+["Si $z = (1-i)\\,e^{i\\pi/6}$, alors","$\\arg z = \\frac{\\pi}{2} + \\frac{\\pi}{6}$","$\\arg z = \\pi + \\frac{\\pi}{6}$","$\\arg z = \\frac{\\pi}{6}$","$\\arg z = -\\frac{\\pi}{12}$",1],
+["Si $z = 4 + (1-5i)i$, la partie réelle de $z$ est","$9$","$8$","$4$","$-1$",0],
+["$z_1 = \\sqrt{2}\\,e^{i\\pi/4}$, $z_2 = -2\\,e^{i\\pi/2}$. $\\dfrac{z_2}{z_1}$ est égal à","$\\sqrt{2}\\,e^{3i\\pi/4}$","$\\sqrt{2}\\,e^{i\\pi/4}$","$-1-i$","$1-i$",2]]},
 qcm2:{q:[
-["La forme algébrique de (2+5i)/(3−2i) est","2+5i","−4/13 + 19i/13","16/13 + 19i/13","6/5 + 2i",0],
-["Le module de (2−2i√3)² / ((1+i)(2i)³) est","√2/3","4/√2","1/8","√2",1],
-["Si π/4 est un argument de z, alors z³ e^(iπ/4) est","réel positif","imaginaire pur","réel négatif","d’argument π/4",2],
-["Si (z_A−z_B)/(z_A−z_C) = −1/2 + i√3/2, le triangle ABC est","isocèle non rectangle","équilatéral","rectangle isocèle","rectangle non isocèle",4],
-["|(z−1+2i)/(2+3i)| = √13. L’ensemble des points M est","un cercle","une médiatrice","une droite privée d’un point","un cercle privé de deux points",5],
-["n ∈ ℕ*, θ ∈ ℝ*. La forme algébrique de (e^(iθ))ⁿ est","cos(nθ)+i sin(nθ)","cos(θⁿ)+i sin(θⁿ)","n cosθ + i n sinθ","e^(inθ)",2]]}};
+["La forme algébrique de $\\dfrac{2+5i}{3-2i}$ est","$2+5i$","$-\\frac{4}{13}+\\frac{19}{13}i$","$\\frac{16}{13}+\\frac{19}{13}i$","$\\frac{6}{5}+2i$",0],
+["Le module de $\\dfrac{(2-2i\\sqrt{3})^2}{(1+i)(2i)^3}$ est","$\\frac{\\sqrt{2}}{3}$","$\\frac{4}{\\sqrt{2}}$","$\\frac{1}{8}$","$\\sqrt{2}$",1],
+["Si $\\frac{\\pi}{4}$ est un argument de $z$, alors $z^3 e^{i\\pi/4}$ est","réel positif","imaginaire pur","réel négatif","d’argument $\\frac{\\pi}{4}$",2],
+["Si $\\dfrac{z_A-z_B}{z_A-z_C} = -\\frac{1}{2} + \\frac{\\sqrt{3}}{2}i$, le triangle ABC est","isocèle non rectangle","équilatéral","rectangle isocèle","rectangle non isocèle",4],
+["$\\left|\\dfrac{z-1+2i}{2+3i}\\right| = \\sqrt{13}$. L’ensemble des points M est","un cercle","une médiatrice","une droite privée d’un point","un cercle privé de deux points",5],
+["$n \\in \\mathbb{N}^*$, $\\theta \\in \\mathbb{R}^*$. La forme algébrique de $\\left(e^{i\\theta}\\right)^n$ est","$\\cos(n\\theta)+i\\sin(n\\theta)$","$\\cos(\\theta^n)+i\\sin(\\theta^n)$","$n\\cos\\theta + in\\sin\\theta$","$e^{in\\theta}$",2]]}};
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const doc=(...p)=>F.doc(db,...p),col=(...p)=>F.collection(db,...p);
 // التمرين يظهر للتلميذ فقط إذا أرسله الأستاذ إليه صراحة
@@ -59,10 +59,11 @@ const forMe=(x,uid)=>x.data().to===uid;
 const myEx=uid=>F.query(col("exercises"),F.where("to","==",uid));
 const safeDocs=(q,onFail)=>F.getDocs(q).then(sn=>sn.docs,err=>{console.error(err);if(onFail)onFail();return[]});
 let atHome=false,stack=[],cur=null,restoring=false;
+const M=()=>{if(window.renderMathInElement)renderMathInElement($("app"),{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false}],throwOnError:false})};
 function show(h,out=true){const hmBtn=(out&&!atHome&&auth.currentUser&&auth.currentUser.uid!=TEACHER)?`<button class="alt" id="hm">${T("الصفحة الرئيسية","Accueil")}</button>`:"";atHome=false;document.documentElement.dir=T("rtl","ltr");document.documentElement.lang=lang;
 $("app").innerHTML=`<button class="alt" id="lg">${T("Français","العربية")}</button>`+hmBtn+h+(out?`<button class="alt" id="out">${T("خروج","Déconnexion")}</button>`:"");
 if(hmBtn)$("hm").onclick=route;
-$("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};if(out)$("out").onclick=()=>A.signOut(auth)}
+$("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};if(out)$("out").onclick=()=>A.signOut(auth);M()}
 const fail=e=>alert(T("تعذر التنفيذ: ","Échec : ")+(e.code||e.message));
 function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="${T("رقمك أو اسم الدخول","Numéro ou identifiant")}"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
 $("go").onclick=()=>{let u=login_id($("u").value);if(!u.includes("@"))u+="@suivi-bac.app";typed=$("p").value;A.signInWithEmailAndPassword(auth,u,typed).catch(fail)}}
@@ -265,8 +266,8 @@ scrollTo(0,0)}
 async function filePage(uid,id){const nm=await numbering(uid);const e=await getEx(id);if(!e)return alert(GONE());const d=(await F.getDoc(doc("students",uid))).data(),done=(await F.getDoc(doc("students",uid,"submissions",id))).exists();
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):esc(e.title||id)}</h2><div class="c" id="c_${id}">${attach(e)}${done?`<p>✓ ${T("أرسلت حلك (يمكنك إعادة المحاولة)","Solution envoyée (tu peux refaire)")}</p>`:""}${fileBlock(id,done)}</div>${solBox(d.sols?.[id])}`);
 $("bk").onclick=()=>solvedPage(uid).catch(fail);bindFile(uid);scrollTo(0,0)}
-async function quiz(uid,id){const Qn=(await qs(id))||[];if(!Qn.length)return alert(GONE());const nm=await numbering(uid);show(`<button class="alt" id="qb">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):""}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<select id="a${i}"><option value="">Choisir…</option>${[..."ABCD"].map((l,j)=>`<option value="${l}">${l}) ${q[j+1]}</option>`).join("")}</select></div>`).join("")+`<button id="send">${T("إرسال","Envoyer")}</button>`);
-$("qb").onclick=route;
+async function quiz(uid,id){const Qn=(await qs(id))||[];if(!Qn.length)return alert(GONE());const nm=await numbering(uid);show(`<button class="alt" id="qb">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):""}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<input type="hidden" id="a${i}" value="">${[..."ABCD"].map((l,j)=>`<button class="alt" data-qi="${i}" data-v="${l}" style="display:block;width:100%;text-align:left;direction:ltr;margin:4px 0">${l}) ${q[j+1]}</button>`).join("")}</div>`).join("")+`<button id="send">${T("إرسال","Envoyer")}</button>`);
+$("qb").onclick=route;document.querySelectorAll("[data-qi]").forEach(b=>b.onclick=()=>{$("a"+b.dataset.qi).value=b.dataset.v;document.querySelectorAll(`[data-qi="${b.dataset.qi}"]`).forEach(o=>o.className=o.dataset.v==b.dataset.v?"":"alt")});
 $("send").onclick=()=>{const a=Qn.map((_,i)=>$("a"+i).value);if(a.includes(""))return alert(T("أجب عن كل الأسئلة","Réponds à toutes les questions"));F.setDoc(doc("students",uid,"submissions",id),{a,at:F.serverTimestamp()}).then(()=>review(uid,id)).catch(fail)}}
 async function teacher(){const list=await activeStudents();let cards="";
 const reqList=list.flatMap(x=>(x.data().reqs||[]).filter(r=>!r.done).map(r=>({...r,uid:x.id,name:x.data().name})));
