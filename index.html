@@ -338,7 +338,7 @@ await F.deleteDoc(doc("students",uid));
 }
 async function studentList(){
 const all=(await F.getDocs(col("students"))).docs.sort(byNum),act=all.filter(x=>!x.data().hidden),hid=all.filter(x=>x.data().hidden);
-const rows=act.map((x,i)=>({id:x.id,n:i+1,name:x.data().name,u:x.data().u||"—"}));
+const rows=act.map((x,i)=>({id:x.id,n:i+1,name:x.data().name,u:x.data().u||"—",p:firstPwd(x.data().name,x.data().u||"")}));
 show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("لائحة التلاميذ","Liste des élèves")} (${rows.length})</h2>
 ${rows.map(r=>`<div class="c" style="display:flex;align-items:center;gap:8px"><b style="min-width:28px">${r.n}</b><span style="flex:1">${esc(r.name)}</span><span dir="ltr" style="min-width:60px">${esc(r.u)}</span><button class="alt" data-ed="${r.id}" style="width:auto;margin:0;padding:6px 10px">✏️</button><button class="alt" data-del="${r.id}" style="width:auto;margin:0;padding:6px 10px">🗑</button><button class="alt" data-pdel="${r.id}" data-pn="${esc(r.name)}" style="width:auto;margin:0;padding:6px 10px;color:#b91c1c">⛔</button></div>`).join("")}
 <button id="pdf">📄 ${T("تنزيل PDF","Télécharger en PDF")}</button>
@@ -349,14 +349,14 @@ document.querySelectorAll("[data-ed]").forEach(b=>b.onclick=async()=>{const r=ro
 document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{const nm=b.dataset.pn;if(!confirm(T("حذف "+nm+" نهائياً مع كل أعماله؟ لا يمكن التراجع.","Supprimer définitivement "+nm+" et tout son travail ? Action irréversible.")))return;try{await purgeStudent(b.dataset.pdel);alert("✓");studentList().catch(fail)}catch(e){fail(e)}});
 document.querySelectorAll("[data-res]").forEach(b=>b.onclick=async()=>{try{await F.updateDoc(doc("students",b.dataset.res),{hidden:false});studentList()}catch(e){fail(e)}});
 $("pdf").onclick=()=>{const w=window.open("","_blank");if(!w)return alert(T("اسمح بالنوافذ المنبثقة ثم أعد المحاولة","Autorise les fenêtres pop-up puis réessaie"));
-w.document.write(`<!doctype html><html lang="${lang}" dir="${T("rtl","ltr")}"><head><meta charset="utf-8"><title>${T("لائحة التلاميذ","Liste des élèves")}</title><style>body{font:14px Tahoma,Arial,sans-serif;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:6px}th{background:#ddd}.c{text-align:center}</style></head><body><h1>${T("لائحة التلاميذ","Liste des élèves")} (${rows.length})</h1><table><tr><th>#</th><th>${T("الاسم","Nom")}</th><th>${T("الرقم / اسم الدخول","Numéro / identifiant")}</th></tr>${rows.map(r=>`<tr><td class="c">${r.n}</td><td>${esc(r.name)}</td><td class="c" dir="ltr">${esc(r.u)}</td></tr>`).join("")}</table><script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}}
+w.document.write(`<!doctype html><html lang="${lang}" dir="${T("rtl","ltr")}"><head><meta charset="utf-8"><title>${T("لائحة التلاميذ","Liste des élèves")}</title><style>body{font:14px Tahoma,Arial,sans-serif;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:6px}th{background:#ddd}.c{text-align:center}</style></head><body><h1>${T("لائحة التلاميذ","Liste des élèves")} (${rows.length})</h1><table><tr><th>#</th><th>${T("الاسم","Nom")}</th><th>${T("الرقم / اسم الدخول","Numéro / identifiant")}</th><th>${T("كلمة السر الأولى","Mot de passe initial")}</th></tr>${rows.map(r=>`<tr><td class="c">${r.n}</td><td>${esc(r.name)}</td><td class="c" dir="ltr">${esc(r.u)}</td><td class="c" dir="ltr">${esc(r.p)}</td></tr>`).join("")}</table><script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}}
 // صفحة إرسال QCM لتلاميذ محددين فقط (لا يُرسل شيء تلقائياً)
 async function qcmPage(list){
 show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("إرسال QCM","Envoyer un QCM")}</h2>
 <div class="c"><select id="qi"><option value="qcm1">QCM 1</option><option value="qcm2">QCM 2</option></select><input id="qt" placeholder="${T("عنوان الواجب","Titre")}" value="QCM"></div>
 ${pickStudents(list)}<button id="qs">${T("إرسال","Envoyer")}</button>`);
 $("back").onclick=route;
-$("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
+$("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
 const k=(await F.getDoc(doc("answerKeys",i))).data()?.k;if(!k)return alert(T("أدخل أجوبة QCM أولاً (زر نشر QCM)","Entre d’abord les réponses (bouton Publier QCM)"));
 $("qs").disabled=true;const t0=Date.now(),q=Q[i].q.map(([t,a,b,c,d,s])=>({t,o:[a,b,c,d],s}));
 await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q}))}));alert("✓");route()}catch(x){fail(x)}}}
