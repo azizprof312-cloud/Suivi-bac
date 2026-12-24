@@ -301,7 +301,7 @@ const sd=(await F.getDoc(doc("students",uid))).data(),{s,done}=await results(uid
 const ex=(await safeDocs(myEx(uid))).filter(x=>!(x.data().hide||[]).includes(uid));
 const dn=ex.filter(x=>done.includes(x.id)),td=ex.filter(x=>!done.includes(x.id));
 const tiles=[...dn.map(x=>{const i=x.id,e=x.data();return`<button class="tile alt" data-rv="${i}" data-rt="${isFile(i,e)?1:0}">${esc(e.title||i.toUpperCase())}<br><span style="color:#15803d">✓ ${T("أنجز","Fait")}</span></button>`}),
-...td.map(x=>{const e=x.data();return`<div class="sq" style="color:#b91c1c;border-color:#b91c1c">${esc(e.title||x.id.toUpperCase())}<br>✗ ${T("لم ينجز","Non fait")}</div>`})].join("");
+...td.map(x=>{const e=x.data();return`<div class="sq" style="color:#b91c1c;border-color:#b91c1c">${esc(e.title||x.id.toUpperCase())}<br>✗ ${T("لم ينجز","Non fait")}<button class="alt" data-dx="${x.id}" style="width:auto;margin:6px 0 0;padding:4px 8px;font-size:13px;color:#b91c1c">🗑 ${T("حذف","Supprimer")}</button></div>`})].join("");
 const msgs=sd.msgs||[],notes=sd.notes||[];
 const actHtml=ex.map(x=>{const i=x.id,e=x.data(),ok=done.includes(i);return`<div class="c">${esc(e.title||i.toUpperCase())} <span style="color:${ok?"#15803d":"#b91c1c"}">${ok?"✓":"✗"}</span><div style="display:flex;gap:8px"><button class="alt" data-hx="${i}">${T("حذف","Supprimer")}</button><button class="alt" data-hr="${i}">${T("استبدال","Remplacer")}</button></div></div>`}).join("")||`<p>${T("لا توجد تمارين","Aucun exercice")}</p>`;
 show(`<button id="bk">${T("رجوع","Retour")}</button>
@@ -322,6 +322,7 @@ $("sm").onclick=async()=>{const t=$("msg").value.trim();if(!t)return alert(T("ا
 document.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذه الملاحظة؟","Supprimer cette remarque ?")))return;try{const cur=(await F.getDoc(doc("students",uid))).data();await F.updateDoc(doc("students",uid),{msgs:(cur.msgs||[]).filter(m=>String(m.at)!==b.dataset.dm)});studentDetail(uid).catch(fail)}catch(e){fail(e)}});
 if($("mast2"))$("mast2").onclick=()=>masteryPage(uid,()=>studentDetail(uid).catch(fail)).catch(fail);
 document.querySelectorAll("[data-hx]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذا التمرين لهذا التلميذ فقط؟","Supprimer cet exercice pour cet élève seulement ?")))return;try{await F.updateDoc(doc("exercises",b.dataset.hx),{hide:F.arrayUnion(uid)});studentDetail(uid).catch(fail)}catch(e){fail(e)}});
+document.querySelectorAll("[data-dx]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذا التمرين لهذا التلميذ؟ (لم يحلّه بعد)","Supprimer cet exercice pour cet élève ? (non fait)")))return;try{await F.updateDoc(doc("exercises",b.dataset.dx),{hide:F.arrayUnion(uid)});studentDetail(uid).catch(fail)}catch(e){fail(e)}});
 document.querySelectorAll("[data-hr]").forEach(b=>b.onclick=async()=>{try{const e=(await F.getDoc(doc("exercises",b.dataset.hr))).data(),sk=e.s!=null?e.s:(e.q?.find(q=>q.s!=null)?.s??0);await F.updateDoc(doc("exercises",b.dataset.hr),{hide:F.arrayUnion(uid)});const c=await autoPick(uid,sk,0,1);alert(c?T("تم الاستبدال بتمرين جديد من البنك","Remplacé par un nouvel exercice"):T("لا يوجد تمرين بديل في البنك لهذه المهارة","Pas d’exercice de remplacement"));studentDetail(uid).catch(fail)}catch(e){fail(e)}});
 scrollTo(0,0)}
 // للأستاذ: إرسال تمارين نقاط الضعف لكل تلميذ
