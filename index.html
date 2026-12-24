@@ -64,9 +64,15 @@ function show(h,out=true){const hmBtn=(out&&!atHome&&auth.currentUser&&auth.curr
 $("app").innerHTML=`<button class="alt" id="lg">${T("Français","العربية")}</button>`+hmBtn+h+(out?`<button class="alt" id="out">${T("خروج","Déconnexion")}</button>`:"");
 if(hmBtn)$("hm").onclick=route;
 $("lg").onclick=()=>{lang=T("fr","ar");localStorage.setItem("l",lang);route()};if(out)$("out").onclick=()=>A.signOut(auth);M()}
-const fail=e=>alert(T("تعذر التنفيذ: ","Échec : ")+(e.code||e.message));
+const ERR={ar:{"auth/invalid-credential":"المعرف أو كلمة السر غير صحيحة","auth/invalid-email":"صيغة المعرف غير صحيحة","auth/user-not-found":"هذا الحساب غير موجود","auth/wrong-password":"كلمة السر غير صحيحة","auth/user-disabled":"هذا الحساب موقوف","auth/email-already-in-use":"هذا الحساب موجود بالفعل","auth/weak-password":"كلمة السر ضعيفة، استعمل 6 أحرف على الأقل","auth/missing-password":"الرجاء إدخال كلمة السر","auth/too-many-requests":"محاولات كثيرة، حاول لاحقاً","auth/network-request-failed":"تحقق من اتصال الإنترنت","auth/requires-recent-login":"اخرج ثم ادخل من جديد وأعد المحاولة","permission-denied":"ليست لديك صلاحية لهذا الإجراء","unavailable":"الخدمة غير متاحة الآن، تحقق من الإنترنت","not-found":"العنصر المطلوب غير موجود","resource-exhausted":"محاولات كثيرة، حاول لاحقاً"},
+fr:{"auth/invalid-credential":"Identifiant ou mot de passe incorrect","auth/invalid-email":"Format de l’identifiant invalide","auth/user-not-found":"Ce compte n’existe pas","auth/wrong-password":"Mot de passe incorrect","auth/user-disabled":"Ce compte est désactivé","auth/email-already-in-use":"Ce compte existe déjà","auth/weak-password":"Mot de passe trop faible (6 caractères minimum)","auth/missing-password":"Veuillez saisir le mot de passe","auth/too-many-requests":"Trop de tentatives, réessayez plus tard","auth/network-request-failed":"Vérifiez votre connexion Internet","auth/requires-recent-login":"Reconnectez-vous puis réessayez","permission-denied":"Action non autorisée","unavailable":"Service indisponible, vérifiez Internet","not-found":"Élément introuvable","resource-exhausted":"Trop de tentatives, réessayez plus tard"}};
+const notify=(m,t)=>{const d=document.createElement("div");d.textContent=String(m);d.style.cssText="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:90%;padding:12px 20px;border-radius:12px;color:#fff;font:600 15px Cairo,Tahoma,Arial,sans-serif;text-align:center;z-index:9999;box-shadow:0 6px 18px rgba(15,23,42,.25);background:"+(t=="err"?"#c62828":t=="ok"?"#15803d":"#1e2a44");document.body.appendChild(d);setTimeout(()=>d.remove(),3000)};
+// كل تنبيه يظهر كرسالة داخل الصفحة بدل نافذة المتصفح
+window.alert=m=>notify(m,/^(تم|✓|✅|Envoy|Enregistr|Supprim|Copi|Demande envoy)/.test(String(m))?"ok":"info");
+const errText=e=>{const c=typeof e=="string"?e:e?.code;const t=ERR[lang]||ERR.ar;return(c&&t[c])||T("حدث خطأ، حاول مرة أخرى","Une erreur est survenue, réessayez")};
+const fail=e=>{console.error(e);notify(errText(e),"err")};
 function login(){show(`<h1>${T("متابعة الباكلوريا","Suivi BAC")}</h1><input id="u" dir="ltr" placeholder="${T("رقمك أو اسم الدخول","Numéro ou identifiant")}"><input id="p" type="password" placeholder="${T("كلمة السر","Mot de passe")}"><button id="go">${T("دخول","Se connecter")}</button>`,false);
-$("go").onclick=()=>{let u=login_id($("u").value);if(!u.includes("@"))u+="@suivi-bac.app";typed=$("p").value;A.signInWithEmailAndPassword(auth,u,typed).catch(fail)}}
+$("go").onclick=()=>{const raw=$("u").value.trim(),pw=$("p").value;if(!raw)return notify(T("أدخل رقمك أو اسم الدخول","Saisis ton numéro ou identifiant"),"err");if(!pw)return notify(T("أدخل كلمة السر","Saisis ton mot de passe"),"err");let u=login_id(raw);if(!u.includes("@"))u+="@suivi-bac.app";typed=pw;A.signInWithEmailAndPassword(auth,u,typed).catch(fail)}}
 const qs=async(id,d)=>{if(!d)d=await exCached(id);return d?.q?d.q.map(x=>[esc(x.t),...x.o.map(esc),x.s]):Q[id]?.q};
 const isFile=(id,e)=>!e.q&&!Q[id];
 const GONE=()=>T("هذا التمرين لم يعد متاحاً","Cet exercice n’est plus disponible");
@@ -100,11 +106,11 @@ $("back").onclick=route;document.querySelectorAll("[data-u]").forEach(c=>c.oncli
 document.querySelectorAll("[data-g]").forEach(c=>c.onclick=()=>gradePage(c.dataset.g,c.dataset.x).catch(fail));
 document.querySelectorAll("[data-bs]").forEach(c=>c.onclick=async()=>{try{const id=c.dataset.bs,e=ex.find(x=>x.id==id).data(),sol=bankSol(PB,e),who=list.filter(u=>e.to===u.id&&!u.data().sols?.[id]&&(subs[u.id][id]||(u.data().notes||[]).some(n=>n.ex==e.title)));
 if(!who.length)return alert(T("لا أحد بحاجة إلى الحل الآن","Personne à qui l’envoyer"));if(!confirm(T("إرسال الحل إلى "+who.length+" تلميذ؟","Envoyer à "+who.length+" élève(s) ?")))return;
-await Promise.all(who.map(u=>putSol(u.id,id,solOf(sol,e))));alert("✓");fresh().then(homework).catch(fail)}catch(x){fail(x)}});
+await Promise.all(who.map(u=>putSol(u.id,id,solOf(sol,e))));alert(T("تم الإرسال","Envoyé"));fresh().then(homework).catch(fail)}catch(x){fail(x)}});
 $("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),e={title};
 if(!title||(!f&&!link.startsWith("https://")))return alert(T("اكتب العنوان وأضف ملفاً أو رابطاً","Titre et fichier ou lien"));
 if(f){e.file=await readFile(f);if(e.file.length>900000)return alert(T("الملف كبير: ارفعه إلى Google Drive وألصق الرابط","Fichier trop lourd : utilise un lien Drive"))}
-if(link.startsWith("https://"))e.link=link;const ts=chosen();if(!ts.length){$("snd").disabled=false;return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"))}$("snd").disabled=true;const t0=Date.now();for(const [j,to] of ts.entries())await F.setDoc(doc("exercises","ex"+(t0+j)),{...e,to});alert("✓");route()}catch(x){fail(x)}}}
+if(link.startsWith("https://"))e.link=link;const ts=chosen();if(!ts.length){$("snd").disabled=false;return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"))}$("snd").disabled=true;const t0=Date.now();for(const [j,to] of ts.entries())await F.setDoc(doc("exercises","ex"+(t0+j)),{...e,to});alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
 
 const msOf=v=>v?.toMillis?v.toMillis():+v||0;
 const getSeen=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}};
@@ -150,11 +156,11 @@ $("pl").onclick=()=>{g.push(null);draw()};$("mn").onclick=()=>{if(g.length>1){g.
 $("back").onclick=()=>fresh().then(homework).catch(fail);
 $("sv2").onclick=async()=>{try{if(g.includes(null))return alert(T("قيّم كل الأسئلة","Note toutes les questions"));
 const cur=(await F.getDoc(doc("students",uid))).data(),note={ex:e.title,skill:e.s!=null?e.s:+$("skx").value,score:sc(),comment:$("cm2").value,qs:g,at:Date.now()};
-await F.updateDoc(doc("students",uid),{notes:[...(cur.notes||[]).filter(n=>n.ex!=e.title),note]});alert("✓");gradePage(uid,id).catch(fail)}catch(x){fail(x)}};
-$("auto").onclick=async()=>{try{if(!c)return alert(T("لا يوجد حل في البنك","Pas de corrigé dans la banque"));$("auto").disabled=true;await putSol(uid,id,solOf(c,e));alert("✓");gradePage(uid,id).catch(fail)}catch(x){$("auto").disabled=false;fail(x)}};
+await F.updateDoc(doc("students",uid),{notes:[...(cur.notes||[]).filter(n=>n.ex!=e.title),note]});alert(T("تم الحفظ","Enregistré"));gradePage(uid,id).catch(fail)}catch(x){fail(x)}};
+$("auto").onclick=async()=>{try{if(!c)return alert(T("لا يوجد حل في البنك","Pas de corrigé dans la banque"));$("auto").disabled=true;await putSol(uid,id,solOf(c,e));alert(T("تم الإرسال","Envoyé"));gradePage(uid,id).catch(fail)}catch(x){$("auto").disabled=false;fail(x)}};
 $("ss").onclick=async()=>{try{const text=$("sol").value.trim(),r=$("rul").value.trim(),f=$("solf").files[0],o={at:Date.now()};if(!text&&!f)return alert(T("اكتب الحل أو أضف صورة","Écris le corrigé ou ajoute une photo"));
 if(text)o.text=text;if(r&&r!==hint(e.s))o.r=r;else if(e.s!=null)o.ri=e.s;if(f){o.file=await readFile(f);if(o.file.length>500000)return alert(T("الملف كبير، أرسل صورة أصغر أو اكتب الحل","Fichier trop lourd, envoie une photo plus petite ou écris le corrigé"))}
-$("ss").disabled=true;await putSol(uid,id,o);alert("✓");gradePage(uid,id).catch(fail)}catch(x){$("ss").disabled=false;fail(x)}};
+$("ss").disabled=true;await putSol(uid,id,o);alert(T("تم الإرسال","Envoyé"));gradePage(uid,id).catch(fail)}catch(x){$("ss").disabled=false;fail(x)}};
 if(sub)markSeen("seen_t",uid+"/"+id,msOf(sub.at));
 scrollTo(0,0)}
 let second;
@@ -164,7 +170,7 @@ const firstPwd=(name,u)=>{const t=String(name).replace(/\s+/g,"").toLowerCase().
 function changePwd(){show(`<button class="alt" id="cb">${T("رجوع","Retour")}</button><h2>${T("اختر كلمة سر جديدة","Choisis un nouveau mot de passe")}</h2><input id="p1" type="password" placeholder="${T("6 أحرف أو أكثر","6 caractères minimum")}"><input id="p2" type="password" placeholder="${T("أعد كتابتها","Confirme")}"><button id="ok">${T("حفظ","Enregistrer")}</button>`);
 $("cb").onclick=route;
 $("ok").onclick=()=>{const a=$("p1").value;if(a.length<6||a!==$("p2").value||a===typed)return alert(T("6 أحرف على الأقل، متطابقة ومختلفة عن الأولى","6 caractères minimum, identiques et différents de l’ancien"));
-A.updatePassword(auth.currentUser,a).then(()=>{typed="";alert("✓");route()},e=>e.code=="auth/requires-recent-login"?(alert(T("اخرج ثم ادخل من جديد وأعد المحاولة","Reconnecte-toi puis réessaie")),A.signOut(auth)):fail(e))}}
+A.updatePassword(auth.currentUser,a).then(()=>{typed="";alert(T("تم تغيير كلمة السر","Mot de passe modifié"));route()},e=>e.code=="auth/requires-recent-login"?(alert(T("اخرج ثم ادخل من جديد وأعد المحاولة","Reconnecte-toi puis réessaie")),A.signOut(auth)):fail(e))}}
 async function addStudents(names){if(!names.length)return;$("add").disabled=true;
 second=second||A.initializeAuth(initializeApp(app.options,"second"),{persistence:A.inMemoryPersistence});
 const made=[];let n=1,err;
@@ -179,7 +185,7 @@ await F.setDoc(doc("students",cred.user.uid),{name,u});made.push(`${name} : ${u}
 if(skip.length)alert(T("لم تُنشأ (اسم الدخول مستعمل أو غير صالح): ","Non créés : ")+skip.join(" | "));
 if(err)fail(err);if(!made.length)return route();
 show(`<h2>${T("احفظ هذه القائمة الآن، فلن تظهر كلمات السر مرة أخرى","Enregistre cette liste : les mots de passe ne seront plus affichés")}</h2><textarea id="out2" dir="ltr" rows="${made.length+2}" readonly>${esc(made.join("\n"))}</textarea><button id="cp">${T("نسخ القائمة","Copier")}</button><button class="alt" id="back">${T("رجوع","Retour")}</button>`);
-$("cp").onclick=()=>navigator.clipboard.writeText(made.join("\n")).then(()=>alert("✓"),fail);$("back").onclick=route}
+$("cp").onclick=()=>navigator.clipboard.writeText(made.join("\n")).then(()=>alert(T("تم النسخ","Copié")),fail);$("back").onclick=route}
 const pct=x=>x[1]?100*x[0]/x[1]:null;
 const weakBox=s=>{if(!s.some(x=>x[1]))return"";const w=s.map((x,i)=>x[1]&&pct(x)<=75?`${T(SK[i][0],SK[i][1])}`:"").filter(Boolean);return`<div class="c" style="border:2px solid ${w.length?"#b45309":"#15803d"}"><b>${w.length?T("نقاط الضعف","Points faibles")+" :</b><br>"+w.join("<br>"):T("لا نقاط ضعف حتى الآن","Aucun point faible")+"</b>"}</div>`};
 async function sendWeak(uid,list){const{s}=await results(uid);await problems(list,uid,s.map((x,i)=>x[1]&&pct(x)<=75?i:-1).filter(i=>i>=0))}
@@ -198,7 +204,7 @@ const solBox=o=>o?`<div class="c" style="border:2px solid #15803d"><b>${T("ال�
 const fileBlock=(i,done)=>`<textarea id="t_${i}" rows="3" placeholder="${T("اكتب حلك","Ta solution")}"></textarea>${T("أو صورة / PDF","ou photo / PDF")}<input type="file" id="f_${i}" accept="image/*,application/pdf"><button data-s="${i}">${done?T("إعادة إرسال الحل","Renvoyer ma solution"):T("إرسال الحل","Envoyer")}</button>`;
 function bindFile(uid){document.querySelectorAll("[data-s]").forEach(c=>c.onclick=async()=>{try{const i=c.dataset.s,text=$("t_"+i).value.trim(),f=$("f_"+i).files[0],d={at:Date.now()};if(!text&&!f)return alert(T("اكتب حلك أو أضف صورة","Ajoute ta solution"));
 if(text)d.text=text;if(f){d.file=await readFile(f);if(d.file.length>900000)return alert(T("الملف كبير، أرسل صورة","Fichier trop lourd, envoie une photo"))}
-c.disabled=true;await F.setDoc(doc("students",uid,"submissions",i),d);alert("✓");route()}catch(x){c.disabled=false;fail(x)}})}
+c.disabled=true;await F.setDoc(doc("students",uid,"submissions",i),d);alert(T("تم الإرسال","Envoyé"));route()}catch(x){c.disabled=false;fail(x)}})}
 // ترقيم التمارين حسب ترتيب الإرسال للتلميذ: تمرين 1، تمرين 2...
 const exMsT=id=>/^ex\d{13}/.test(id)?+id.slice(2,15):0;
 const lab=n=>T("تمرين ","Exercice ")+n;
@@ -292,7 +298,7 @@ $("see").onclick=()=>questions().catch(fail);
 // الآن: حفظ أجوبة QCM فقط، ثم اختيار التلاميذ الذين يرسل لهم
 $("pub").onclick=()=>{const w=[];for(const i in Q){const k=(prompt(i.toUpperCase()+" : "+T("اكتب الأجوبة الستة (A-D) متتالية","les 6 réponses (A-D)"))||"").trim().toUpperCase();if(!/^[A-D]{6}$/.test(k))return alert(T("اكتب 6 أحرف من A إلى D","6 lettres de A à D"));w.push(F.setDoc(doc("answerKeys",i),{k}))}Promise.all(w).then(()=>qcmPage(list).catch(fail),fail)};
 $("add").onclick=()=>{const L=$("nm").value.split("\n").map(x=>x.trim()).filter(Boolean);if(!L.length)return;if(!confirm(T("سيتم إنشاء "+L.length+" تلميذ:\n"+L.join("\n")+"\n\nهل أنت متأكد؟","Créer "+L.length+" élève(s) :\n"+L.join("\n")+"\n\nConfirmer ?")))return;addStudents(L).catch(fail)};
-$("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(route,fail)};
+$("sv").onclick=()=>{const v=$("sc").value,score=+v;if(!$("st").value||v===""||score<0||score>20)return alert("0 – 20");F.updateDoc(doc("students",$("st").value),{notes:F.arrayUnion({ex:$("ex").value,skill:+$("sk").value,score,comment:$("cm").value,at:Date.now()})}).then(()=>{alert(T("تم الحفظ","Enregistré"));route()},fail)};
 document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{markSeen("seen_t",b.dataset.tk,b.dataset.tm);(b.dataset.tf=="1"?gradePage(b.dataset.tu,b.dataset.ti):review(b.dataset.tu,b.dataset.ti)).catch(fail)});
 if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));$("nb").remove()}}
 // صفحة تفاصيل التلميذ للأستاذ: ما أنجزه، ما لم ينجزه، نقاط الضعف، التصحيحات، وإرسال ملاحظات
@@ -318,7 +324,7 @@ ${notes.length?notes.map(n=>`<div class="c">${esc(n.ex)}: <b>${n.score}/20</b><b
 ${msgs.length?msgs.slice().reverse().map(m=>`<div class="c">${esc(m.text)}<div style="font-size:12px;color:var(--muted)">${new Date(m.at).toLocaleDateString("fr-FR")}</div><button class="alt" data-dm="${m.at}" style="width:auto;margin:6px 0 0;padding:6px 10px">🗑 ${T("حذف","Supprimer")}</button></div>`).join(""):`<p>${T("لا توجد ملاحظات بعد","Aucune remarque")}</p>`}`);
 $("bk").onclick=route;
 document.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>(b.dataset.rt=="1"?gradePage(uid,b.dataset.rv):review(uid,b.dataset.rv)).catch(fail));
-$("sm").onclick=async()=>{const t=$("msg").value.trim();if(!t)return alert(T("اكتب الملاحظة","Écris la remarque"));try{await F.updateDoc(doc("students",uid),{msgs:F.arrayUnion({text:t,at:Date.now(),...($("msgEx").value?{ex:$("msgEx").value}:{})})});studentDetail(uid).catch(fail)}catch(e){fail(e)}};
+$("sm").onclick=async()=>{const t=$("msg").value.trim();if(!t)return alert(T("اكتب الملاحظة","Écris la remarque"));try{await F.updateDoc(doc("students",uid),{msgs:F.arrayUnion({text:t,at:Date.now(),...($("msgEx").value?{ex:$("msgEx").value}:{})})});alert(T("تم الإرسال","Envoyé"));studentDetail(uid).catch(fail)}catch(e){fail(e)}};
 document.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذه الملاحظة؟","Supprimer cette remarque ?")))return;try{const cur=(await F.getDoc(doc("students",uid))).data();await F.updateDoc(doc("students",uid),{msgs:(cur.msgs||[]).filter(m=>String(m.at)!==b.dataset.dm)});studentDetail(uid).catch(fail)}catch(e){fail(e)}});
 if($("mast2"))$("mast2").onclick=()=>masteryPage(uid,()=>studentDetail(uid).catch(fail)).catch(fail);
 document.querySelectorAll("[data-hx]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذا التمرين لهذا التلميذ فقط؟","Supprimer cet exercice pour cet élève seulement ?")))return;try{await F.updateDoc(doc("exercises",b.dataset.hx),{hide:F.arrayUnion(uid)});studentDetail(uid).catch(fail)}catch(e){fail(e)}});
@@ -347,7 +353,7 @@ ${hid.length?`<h3>${T("تلاميذ محذوفون من اللائحة (ما ز�
 $("back").onclick=route;
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const r=rows.find(r=>r.id==b.dataset.del);if(!confirm(T("حذف "+r.name+" من اللائحة؟ (يبقى في الموقع ويمكن استعادته)","Masquer "+r.name+" de la liste ? (il reste sur le site)")))return;try{await F.updateDoc(doc("students",r.id),{hidden:true});studentList()}catch(e){fail(e)}});
 document.querySelectorAll("[data-ed]").forEach(b=>b.onclick=async()=>{const r=rows.find(r=>r.id==b.dataset.ed);const nn=prompt(T("الاسم الجديد","Nouveau nom"),r.name);if(nn===null)return;const nu=prompt(T("الرقم الجديد","Nouveau numéro"),r.u==="—"?"":r.u);if(nu===null)return;const name=nn.trim(),u=String(nu).trim();if(!name||!u)return alert(T("الاسم والرقم مطلوبان","Nom et numéro obligatoires"));try{await F.updateDoc(doc("students",r.id),{name,u});studentList().catch(fail)}catch(e){fail(e)}});
-document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{const nm=b.dataset.pn;if(!confirm(T("حذف "+nm+" نهائياً مع كل أعماله؟ لا يمكن التراجع.","Supprimer définitivement "+nm+" et tout son travail ? Action irréversible.")))return;try{await purgeStudent(b.dataset.pdel);alert("✓");studentList().catch(fail)}catch(e){fail(e)}});
+document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{const nm=b.dataset.pn;if(!confirm(T("حذف "+nm+" نهائياً مع كل أعماله؟ لا يمكن التراجع.","Supprimer définitivement "+nm+" et tout son travail ? Action irréversible.")))return;try{await purgeStudent(b.dataset.pdel);alert(T("تم الحذف","Supprimé"));studentList().catch(fail)}catch(e){fail(e)}});
 document.querySelectorAll("[data-res]").forEach(b=>b.onclick=async()=>{try{await F.updateDoc(doc("students",b.dataset.res),{hidden:false});studentList()}catch(e){fail(e)}});
 $("pdf").onclick=()=>{const w=window.open("","_blank");if(!w)return alert(T("اسمح بالنوافذ المنبثقة ثم أعد المحاولة","Autorise les fenêtres pop-up puis réessaie"));
 w.document.write(`<!doctype html><html lang="${lang}" dir="${T("rtl","ltr")}"><head><meta charset="utf-8"><title>${T("لائحة التلاميذ","Liste des élèves")}</title><style>body{font:14px Tahoma,Arial,sans-serif;margin:24px}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:6px}th{background:#ddd}.c{text-align:center}</style></head><body><h1>${T("لائحة التلاميذ","Liste des élèves")} (${rows.length})</h1><table><tr><th>#</th><th>${T("الاسم","Nom")}</th><th>${T("الرقم / اسم الدخول","Numéro / identifiant")}</th><th>${T("كلمة السر الأولى","Mot de passe initial")}</th></tr>${rows.map(r=>`<tr><td class="c">${r.n}</td><td>${esc(r.name)}</td><td class="c" dir="ltr">${esc(r.u)}</td><td class="c" dir="ltr">${esc(r.p)}</td></tr>`).join("")}</table><script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}}
@@ -360,7 +366,7 @@ $("back").onclick=route;
 $("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
 const k=(await F.getDoc(doc("answerKeys",i))).data()?.k;if(!k)return alert(T("أدخل أجوبة QCM أولاً (زر نشر QCM)","Entre d’abord les réponses (bouton Publier QCM)"));
 $("qs").disabled=true;const t0=Date.now(),q=Q[i].q.map(([t,a,b,c,d,s])=>({t,o:[a,b,c,d],s}));
-await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q}))}));alert("✓");route()}catch(x){fail(x)}}}
+await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q}))}));alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
 async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.filter(x=>x.data().q).map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
 const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${T(SK[q[5]][0],SK[q[5]][1])}</div></div>`).join("")}
 show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick=route;scrollTo(0,0)}
@@ -377,7 +383,7 @@ $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text())
 $("sug").onclick=async()=>{let l=$("lv").value;if(l=="auto"){const ch=chosen();if(!ch.length)return alert(T("اختر تلميذاً أولاً","Choisis un élève"));const{s}=await results(ch[0]);const g=s.reduce((a,x)=>a+x[0],0),m=s.reduce((a,x)=>a+x[1],0),p=m?g/m:0;l=p<.5?1:p<=.75?2:3}
 boxes.forEach(c=>c.checked=false);boxes.filter(c=>l==0||b[c.dataset.i].l==l).sort(()=>Math.random()-.5).slice(0,+$("n").value).forEach(c=>c.checked=true);alert(T("تم التعليم على الأسئلة المقترحة، راجعها ثم أرسل","Questions cochées : vérifie puis envoie"))};
 $("snd").onclick=()=>{const p=boxes.filter(c=>c.checked).map(c=>b[c.dataset.i]);if(!p.length)return alert(T("اختر سؤالاً على الأقل","Choisis des questions"));
-const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));const t0=Date.now();Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to,q:p.map(({t,o,s,l})=>({t,o,s,l}))}))})).then(()=>{alert("✓");route()},fail)}}
+const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));const t0=Date.now();Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to,q:p.map(({t,o,s,l})=>({t,o,s,l}))}))})).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
 async function problems(list,to,weak){
 const stu=to&&to!="all"?to:null;
 const all=(await F.getDocs(col("exercises"))).docs;
@@ -412,7 +418,7 @@ $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text())
 // لا يُرسل شيء إلا إلى التلاميذ المختارين صراحةً
 $("snd").onclick=()=>{const sel=[...document.querySelectorAll("[data-i]:checked")].map(c=>b[c.dataset.i]);if(!sel.length)return alert(T("اختر تمريناً","Choisis un exercice"));
 const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
-$("snd").disabled=true;const t=Date.now();let k=0;const w=[];sel.forEach(p=>ts.forEach(to=>w.push(F.setDoc(doc("exercises","ex"+(t+k++)),{title:`Exercice ${p.id}`,to,text:p.x,s:p.s}))));Promise.all(w).then(()=>{alert("✓");route()},fail)}}
+$("snd").disabled=true;const t=Date.now();let k=0;const w=[];sel.forEach(p=>ts.forEach(to=>w.push(F.setDoc(doc("exercises","ex"+(t+k++)),{title:`Exercice ${p.id}`,to,text:p.x,s:p.s}))));Promise.all(w).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
 function route(){stack=[];cur=null;const u=auth.currentUser;if(!u)return login();(u.uid==TEACHER?teacher():student(u.uid)).catch(fail)}
 // زر الرجوع في الهاتف: يعيد التلميذ إلى الصفحة السابقة داخل الموقع
 const trk=f=>async function(...a){if(!restoring){if(cur)stack.push(cur);cur={f,a};history.pushState({n:stack.length},"")}return f(...a)};
