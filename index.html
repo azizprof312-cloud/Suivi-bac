@@ -95,22 +95,32 @@ async function review(uid,id){const nmR=(auth.currentUser&&auth.currentUser.uid!
 const opt=(x,l)=>["A","B","C","D"].includes(l)?l+") "+x["ABCD".indexOf(l)+1]:"?";
 show(`<button id="back">${T("رجوع","Retour")}</button><h2>${nmR.has(id)?lab(nmR.get(id)):esc(e.title||id.toUpperCase())}: ${a.filter((v,i)=>v==k[i]).length}/${q.length}</h2>`+weak+q.map((x,i)=>`<div class="c q">${i+1}. ${x[0]}<br>${a[i]==k[i]?"✅":"❌"} ${opt(x,a[i])}${a[i]==k[i]?"":`<br><b>✔ ${opt(x,k[i])}</b><div dir="${T("rtl","ltr")}" lang="${lang}">${T("القاعدة","Règle")}: ${hint(x[5])}</div>`}</div>`).join(""));$("back").onclick=()=>goBack();scrollTo(0,0)}
 const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{if(!f.type.startsWith("image/"))return ok(r.result);const im=new Image();im.onerror=no;im.onload=()=>{const c=document.createElement("canvas"),z=Math.min(1,1400/Math.max(im.width,im.height));c.width=im.width*z;c.height=im.height*z;c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.7))};im.src=r.result};r.readAsDataURL(f)});
-async function homework(list){const names=await lessonNames();const ex=(await F.getDocs(col("exercises"))).docs.sort((x,y)=>y.id.localeCompare(x.id));let h="";
+async function homework(list){const names=await lessonNames();const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>!x.data().review).sort((x,y)=>y.id.localeCompare(x.id));let h="";
 const PB=(await F.getDocs(col("problems"))).docs.map(x=>x.data());const subs={};for(const u of list)subs[u.id]=Object.fromEntries((await F.getDocs(col("students",u.id,"submissions"))).docs.map(d=>[d.id,d.data()]));
 for(const x of ex){const e=x.data(),id=x.id,k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
 h+=`<h3>${esc(e.title||id.toUpperCase())}</h3>`+(isFile(id,e)&&bankSol(PB,e)?`<button class="alt" data-bs="${id}">⚡ ${T("إرسال الحل تلقائياً لمن أنجز التمرين","Envoyer le corrigé à ceux qui ont fait l’exercice")}</button>`:"")+list.filter(u=>e.to===u.id).map(u=>{const nm=esc(u.data().name);
 if(isFile(id,e)){const n=(u.data().notes||[]).find(n=>n.ex==e.title),has=!!subs[u.id][id],sent=u.data().sols?.[id];return`<button class="alt" data-g="${u.id}" data-x="${id}">${n?"✅":has?"📄":"⏳"} ${nm}: ${n?n.score+"/20 · ":""}${has?T("عرض الحل","Voir la solution")+" · ":""}${n?T("تعديل التصحيح","Modifier la correction"):T("تصحيح الورقة","Corriger la copie")}${sent?" · 📤":""}</button>`}
 const a=subs[u.id][id]?.a;return a&&k?`<button class="alt" data-u="${u.id}" data-x="${id}">✅ ${nm}: ${a.filter((v,i)=>v==k[i]).length}/${k.length}</button>`:`<div class="c">❌ ${nm}: ${T("لم ينجزه","non fait")}</div>`}).join("")}
-show(`<button id="back">${T("رجوع","Retour")}</button><div class="c"><b>${T("إرسال تمرين (صورة أو PDF)","Envoyer un fichier")}</b><input id="ti" placeholder="${T("العنوان","Titre")}">${pickerHtml(names)}${pickStudents(list)}<input type="file" id="f" accept="image/*,application/pdf"><input id="ln" dir="ltr" placeholder="${T("أو رابط Google Drive","ou lien Drive")}"><button id="snd">${T("إرسال","Envoyer")}</button></div>${h}`);
+show(`<button id="back">${T("رجوع","Retour")}</button><div class="c"><b>${T("إرسال تمرين (صورة أو PDF)","Envoyer un fichier")}</b><input id="ti" placeholder="${T("العنوان","Titre")}">${pickerHtml(names)}${pickStudents(list)}<input type="file" id="f" accept="image/*,application/pdf"><input id="ln" dir="ltr" placeholder="${T("أو رابط Google Drive","ou lien Drive")}"><hr><b>${T("أو QCM (سطر لكل سؤال)","ou QCM (une ligne par question)")}</b><textarea id="hq" rows="4" dir="ltr" placeholder="question | A | B | C | D | A"></textarea><select id="hs">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><button id="snd">${T("إرسال","Envoyer")}</button></div>${h}`);
 $("back").onclick=()=>goBack();document.querySelectorAll("[data-u]").forEach(c=>c.onclick=()=>{markSeen("seen_t",c.dataset.u+"/"+c.dataset.x,msOf(subs[c.dataset.u][c.dataset.x]?.at));review(c.dataset.u,c.dataset.x).catch(fail)});
 document.querySelectorAll("[data-g]").forEach(c=>c.onclick=()=>gradePage(c.dataset.g,c.dataset.x).catch(fail));
 document.querySelectorAll("[data-bs]").forEach(c=>c.onclick=async()=>{try{const id=c.dataset.bs,e=ex.find(x=>x.id==id).data(),sol=bankSol(PB,e),who=list.filter(u=>e.to===u.id&&!u.data().sols?.[id]&&(subs[u.id][id]||(u.data().notes||[]).some(n=>n.ex==e.title)));
 if(!who.length)return alert(T("لا أحد بحاجة إلى الحل الآن","Personne à qui l’envoyer"));if(!confirm(T("إرسال الحل إلى "+who.length+" تلميذ؟","Envoyer à "+who.length+" élève(s) ?")))return;
 await Promise.all(who.map(u=>putSol(u.id,id,solOf(sol,e))));alert(T("تم الإرسال","Envoyé"));fresh().then(homework).catch(fail)}catch(x){fail(x)}});
-$("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),e={title};
-if(!title||(!f&&!link.startsWith("https://")))return alert(T("اكتب العنوان وأضف ملفاً أو رابطاً","Titre et fichier ou lien"));
-if(f){e.file=await readFile(f);if(e.file.length>900000)return alert(T("الملف كبير: ارفعه إلى Google Drive وألصق الرابط","Fichier trop lourd : utilise un lien Drive"))}
-if(link.startsWith("https://"))e.link=link;const pl=pickLesson();if(!pl)return;if(pl.exam)e.kind="exam";else e.lesson=pl.lesson;const ts=chosen();if(!ts.length){$("snd").disabled=false;return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"))}$("snd").disabled=true;const t0=Date.now();for(const [j,to] of ts.entries())await F.setDoc(doc("exercises","ex"+(t0+j)),{...e,to});alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
+$("snd").onclick=async()=>{try{const title=$("ti").value.trim(),f=$("f").files[0],link=$("ln").value.trim(),qraw=$("hq").value,qq=parseLQ(qraw).map(x=>({...x,s:+$("hs").value}));
+if(qraw.trim()&&qraw.split("\n").filter(l=>l.trim()).length!==qq.length)return alert(T("صيغة QCM غير صحيحة في بعض الأسطر","Format QCM incorrect"));
+if(!title)return alert(T("اكتب العنوان","Titre obligatoire"));
+if(!qq.length&&!f&&!link.startsWith("https://"))return alert(T("أضف ملفاً أو رابطاً أو QCM","Ajoute un fichier, un lien ou un QCM"));
+const e={title};
+if(qq.length){e.q=qq.map(x=>({t:x.t,o:x.o,s:x.s}))}
+else{if(f){e.file=await readFile(f);if(e.file.length>900000)return alert(T("الملف كبير: ارفعه إلى Google Drive وألصق الرابط","Fichier trop lourd : utilise un lien Drive"))}
+ if(link.startsWith("https://"))e.link=link}
+const pl=pickLesson();if(!pl)return;Object.assign(e,lfOf(pl));
+const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
+$("snd").disabled=true;const t0=Date.now(),kq=qq.map(x=>x.k).join("");
+for(const [j,to] of ts.entries()){const id="ex"+(t0+j);if(qq.length)await F.setDoc(doc("answerKeys",id),{k:kq});await F.setDoc(doc("exercises",id),{...e,to})}
+await propagate(e,qq.length?kq:null);
+alert("✓");route()}catch(x){fail(x)}}}
 
 const msOf=v=>v?.toMillis?v.toMillis():+v||0;
 const getSeen=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}};
@@ -208,7 +218,7 @@ c.disabled=true;await F.setDoc(doc("students",uid,"submissions",i),d);alert(T("�
 // ترقيم التمارين حسب ترتيب الإرسال للتلميذ: تمرين 1، تمرين 2...
 const exMsT=id=>/^ex\d{13}/.test(id)?+id.slice(2,15):0;
 const lab=n=>T("تمرين ","Exercice ")+n;
-async function numbering(uid){const ex=(await safeDocs(myEx(uid))).filter(x=>!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));return new Map(ex.map((x,i)=>[x.id,i+1]))}
+async function numbering(uid){const ex=(await safeDocs(myEx(uid))).filter(x=>!(x.data().hide||[]).includes(uid)&&!x.data().review).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));return new Map(ex.map((x,i)=>[x.id,i+1]))}
 // صفحة الملاحظات التي أرسلها الأستاذ: عند قراءتها ينتقل التمرين المرتبط إلى خانة التمارين التي حاولتها
 async function notePage(uid){const sd=(await F.getDoc(doc("students",uid))).data(),msgs=sd.msgs||[],unread=msgs.filter(m=>!m.read),num=await numbering(uid);
 show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${T("ملاحظة أرسلها الأستاذ","Remarque du professeur")}</h2>`+(unread.length?unread.map(m=>`<div class="c">${m.ex&&num.has(m.ex)?`<b>${lab(num.get(m.ex))}</b><br>`:""}${esc(m.text)}</div>`).join(""):`<p>${T("لا توجد ملاحظات جديدة","Aucune nouvelle remarque")}</p>`));
@@ -255,7 +265,7 @@ const reqList=list.flatMap(x=>(x.data().reqs||[]).filter(r=>!r.done).map(r=>({..
 const reqHtml=reqList.length?`<h3>${T("طلبات التلاميذ","Demandes des élèves")} (${reqList.length})</h3>`+reqList.map(r=>`<div class="c"><b>${esc(r.name)}</b>: ${esc(T(SK[r.s][0],SK[r.s][1]))} · ${r.l==0?T("كل المستويات","Tous niveaux"):[T("سهل","Facile"),T("متوسط","Moyen"),T("صعب","Difficile")][r.l-1]}<div style="display:flex;gap:8px"><button class="alt" data-rp="${r.id}" data-ru="${r.uid}" data-rs="${r.s}" data-rl="${r.l}" data-rn="${r.n||1}">${T("الرد بتمرين","Répondre par un exercice")}</button><button data-ra="${r.id}" data-ru="${r.uid}" data-rs="${r.s}" data-rl="${r.l}" data-rn="${r.n||1}">${T("إرسال تلقائي","Envoi automatique")}</button><button data-rq="${r.id}" data-ru="${r.uid}" data-rs="${r.s}">${T("فتح بنك التمارين","Ouvrir la banque")}</button><button class="alt" data-rd="${r.id}" data-ru="${r.uid}">${T("تم","Fait")}</button></div></div>`).join(""):"";
 for(const x of list){const r=await results(x.id);cards+=`<button class="alt" data-sd="${x.id}">${esc(r.d.name)} ›</button>${r.s.some(x=>x[1]&&pct(x)<=75)?`<button data-w="${x.id}">${T("أرسل تمارين لنقاط ضعفه","Envoyer des exercices ciblés")}</button>`:""}`}
 const inb=await inbox(list),nb=inb.length?`<div id="nb"><h3>${T("رسائل جديدة من التلاميذ","Nouveaux envois des élèves")} (${inb.length})</h3><div class="tiles">${inb.slice(0,6).map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-tk="${esc(x.k)}" data-tm="${x.ms}" data-tu="${x.uid}" data-ti="${x.id}" data-tf="${x.file?1:0}">${esc(x.name)}<br>${esc(x.t)}</button>`).join("")}</div>${inb.length>6?`<p>+${inb.length-6}</p>`:""}<button class="alt" id="nall">${T("تم الاطلاع على الكل","Tout marquer comme lu")}</button></div>`:"";
-show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="rf">🔄 ${T("تحديث البيانات","Actualiser les données")}</button>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button><button class="tile alt" id="les">${T("الدروس","Leçons")}</button></div>${reqHtml}${cards}
+show(`<h2>${T("لوحة الأستاذ","Espace professeur")}</h2><button class="alt" id="rf">🔄 ${T("تحديث البيانات","Actualiser les données")}</button>${nb}<div class="tiles"><button class="tile alt" id="see">${T("عرض الأسئلة وأجوبتها","Voir les questions")}</button><button class="tile alt" id="bk">${T("بنك الأسئلة: اختيار وإرسال","Banque de questions")}</button><button class="tile alt" id="pb">${T("بنك التمارين الكاملة","Banque d’exercices")}</button><button class="tile alt" id="hw">${T("الواجبات والمتابعة","Devoirs et suivi")}</button><button class="tile alt" id="pub">${T("نشر QCM 1 و QCM 2","Publier QCM 1 et 2")}</button><button class="tile alt" id="lst">${T("لائحة التلاميذ والأرقام (PDF)","Liste des élèves et numéros (PDF)")}</button><button class="tile alt" id="wkt">${T("إرسال تمارين نقاط الضعف","Exercices points faibles")}</button><button class="tile alt" id="les">${T("الدروس","Leçons")}</button><button class="tile alt" id="rvw">${T("المراجعات","Révisions")}</button></div>${reqHtml}${cards}
 <h3>${T("إضافة تلميذ","Ajouter un élève")}</h3><textarea id="nm" rows="5" placeholder="${T("الاسم، الرقم (تلميذ في كل سطر)","Nom, numéro (un par ligne)")}"></textarea><button id="add">${T("إنشاء الحسابات","Créer les comptes")}</button>
 <h3>${T("تمرين ورقي","Exercice sur papier")}</h3><select id="st">${list.map(x=>`<option value="${x.id}">${esc(x.data().name)}</option>`).join("")}</select><input id="ex" placeholder="${T("اسم التمرين (كما أرسلته)","Titre de l’exercice")}"><select id="sk">${SK.map((k,i)=>`<option value="${i}">${T(k[0],k[1])}</option>`).join("")}</select><input id="sc" type="number" min="0" max="20" placeholder="/20"><textarea id="cm" placeholder="${T("ملاحظتك","Remarque")}"></textarea><button id="sv">${T("حفظ","Enregistrer")}</button>`);
 $("rf").onclick=()=>{cacheClear();route()};
@@ -265,6 +275,7 @@ $("pb").onclick=()=>problems(list).catch(fail);
 $("lst").onclick=()=>studentList().catch(fail);
 $("wkt").onclick=()=>weakOverview(list).catch(fail);
 $("les").onclick=()=>lessonsTeacher(list).catch(fail);
+$("rvw").onclick=()=>reviewsTeacher(list).catch(fail);
 document.querySelectorAll("[data-rq]").forEach(b=>b.onclick=()=>problems(list,b.dataset.ru,[+b.dataset.rs]).catch(fail));
 document.querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>replyPage(b.dataset.ru,b.dataset.rp,+b.dataset.rs,+b.dataset.rl,+b.dataset.rn).catch(fail));
 document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=async()=>{try{const ref=doc("students",b.dataset.ru),cur=(await F.getDoc(ref)).data();await F.updateDoc(ref,{reqs:(cur.reqs||[]).map(q=>q.id==b.dataset.rd?{...q,done:true}:q)});route()}catch(e){fail(e)}});
@@ -340,10 +351,10 @@ show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("إرسال QC
 <div class="c"><select id="qi"><option value="qcm1">QCM 1</option><option value="qcm2">QCM 2</option></select><input id="qt" placeholder="${T("عنوان الواجب","Titre")}" value="QCM"></div>
 ${pickerHtml(names)}${pickStudents(list)}<button id="qs">${T("إرسال","Envoyer")}</button>`);
 $("back").onclick=()=>goBack();
-$("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen(),pl=pickLesson();if(!pl)return;const LF=pl.exam?{kind:"exam"}:{lesson:pl.lesson};if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
+$("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen(),pl=pickLesson();if(!pl)return;const LF=lfOf(pl);if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
 const k=(await F.getDoc(doc("answerKeys",i))).data()?.k;if(!k)return alert(T("أدخل أجوبة QCM أولاً (زر نشر QCM)","Entre d’abord les réponses (bouton Publier QCM)"));
 $("qs").disabled=true;const t0=Date.now(),q=Q[i].q.map(([t,a,b,c,d,s])=>({t,o:[a,b,c,d],s}));
-await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q,...LF}))}));alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
+propagate({title:$("qt").value||"QCM",q,...LF},k);await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q,...LF}))}));alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
 async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.filter(x=>x.data().q).map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
 const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${T(SK[q[5]][0],SK[q[5]][1])}</div></div>`).join("")}
 show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick=()=>goBack();scrollTo(0,0)}
@@ -359,8 +370,8 @@ const boxes=[...document.querySelectorAll("[data-i]")];$("back").onclick=()=>goB
 $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());await Promise.all(a.map((q,i)=>F.setDoc(doc("bank","b"+(i+1)),q)));bank(list)}catch(x){fail(x)}};
 $("sug").onclick=async()=>{let l=$("lv").value;if(l=="auto"){const ch=chosen();if(!ch.length)return alert(T("اختر تلميذاً أولاً","Choisis un élève"));const{s}=await results(ch[0]);const g=s.reduce((a,x)=>a+x[0],0),m=s.reduce((a,x)=>a+x[1],0),p=m?g/m:0;l=p<.5?1:p<=.75?2:3}
 boxes.forEach(c=>c.checked=false);boxes.filter(c=>l==0||b[c.dataset.i].l==l).sort(()=>Math.random()-.5).slice(0,+$("n").value).forEach(c=>c.checked=true);alert(T("تم التعليم على الأسئلة المقترحة، راجعها ثم أرسل","Questions cochées : vérifie puis envoie"))};
-$("snd").onclick=()=>{const p=boxes.filter(c=>c.checked).map(c=>b[c.dataset.i]);if(!p.length)return alert(T("اختر سؤالاً على الأقل","Choisis des questions"));const pl=pickLesson();if(!pl)return;const LF=pl.exam?{kind:"exam"}:{lesson:pl.lesson};
-const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));const t0=Date.now();Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to,q:p.map(({t,o,s,l})=>({t,o,s,l})),...LF}))})).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
+$("snd").onclick=()=>{const p=boxes.filter(c=>c.checked).map(c=>b[c.dataset.i]);if(!p.length)return alert(T("اختر سؤالاً على الأقل","Choisis des questions"));const pl=pickLesson();if(!pl)return;const LF=lfOf(pl);
+const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));const t0=Date.now();propagate({title:$("ti").value||T("واجب","Devoir"),q:p.map(({t,o,s,l})=>({t,o,s,l})),...LF},p.map(q=>q.k).join(""));Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k:p.map(q=>q.k).join("")}).then(()=>F.setDoc(doc("exercises",id),{title:$("ti").value||T("واجب","Devoir"),to,q:p.map(({t,o,s,l})=>({t,o,s,l})),...LF}))})).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
 async function problems(list,to,weak){const names=await lessonNames();
 const stu=to&&to!="all"?to:null;
 const all=(await F.getDocs(col("exercises"))).docs;
@@ -393,9 +404,9 @@ if($("wk"))$("wk").onclick=()=>{const n=pick(cards.filter(c=>weakSk.includes(+c.
 document.querySelectorAll("[data-st]").forEach(x=>x.onclick=()=>problems(list,x.dataset.st==="all"?null:x.dataset.st,weak).catch(fail));
 $("f").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());await Promise.all(a.map((p,i)=>F.setDoc(doc("problems","P"+String(i+1).padStart(2,"0")),p)));problems(list,stu,weak)}catch(x){fail(x)}};
 // لا يُرسل شيء إلا إلى التلاميذ المختارين صراحةً
-$("snd").onclick=()=>{const sel=[...document.querySelectorAll("[data-i]:checked")].map(c=>b[c.dataset.i]);if(!sel.length)return alert(T("اختر تمريناً","Choisis un exercice"));const pl=pickLesson();if(!pl)return;const LF=pl.exam?{kind:"exam"}:{lesson:pl.lesson};
+$("snd").onclick=()=>{const sel=[...document.querySelectorAll("[data-i]:checked")].map(c=>b[c.dataset.i]);if(!sel.length)return alert(T("اختر تمريناً","Choisis un exercice"));const pl=pickLesson();if(!pl)return;const LF=lfOf(pl);
 const ts=chosen();if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
-$("snd").disabled=true;const t=Date.now();let k=0;const w=[];sel.forEach(p=>ts.forEach(to=>w.push(F.setDoc(doc("exercises","ex"+(t+k++)),{title:`Exercice ${p.id}`,to,text:p.x,s:p.s,...LF}))));Promise.all(w).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
+$("snd").disabled=true;const t=Date.now();let k=0;const w=[];sel.forEach(p=>ts.forEach(to=>w.push(F.setDoc(doc("exercises","ex"+(t+k++)),{title:`Exercice ${p.id}`,to,text:p.x,s:p.s,...LF}))));sel.forEach(p=>propagate({title:`Exercice ${p.id}`,text:p.x,s:p.s,...LF},null));Promise.all(w).then(()=>{alert(T("تم الإرسال","Envoyé"));route()},fail)}}
 // ===== الصفحة الرئيسية للتلميذ (6 خانات) =====
 const DEF_LES="الأعداد العقدية";
 const lname=g=>g===DEF_LES?T(DEF_LES,"Nombres complexes"):g;
@@ -410,7 +421,7 @@ const tileBtn=(id,label,n)=>`<button class="tile${n?"":" alt"}" id="${id}" style
 async function studentData(uid){
 const sd=(await F.getDoc(doc("students",uid))).data();
 let exErr=false;
-const exD=(await safeDocs(myEx(uid),()=>{exErr=true})).filter(x=>!(x.data().hide||[]).includes(uid)).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));
+const exD=(await safeDocs(myEx(uid),()=>{exErr=true})).filter(x=>!(x.data().hide||[]).includes(uid)&&!x.data().review).sort((a,b)=>exMsT(a.id)-exMsT(b.id)||a.id.localeCompare(b.id));
 const num=new Map(exD.map((x,i)=>[x.id,i+1]));
 const les=(await safeDocs(F.query(col("lessons"),F.where("to","array-contains",uid)))).map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.at||0)-(a.at||0));
 const {d,s,done}=await results(uid);
@@ -431,6 +442,9 @@ $("out").insertAdjacentHTML("beforebegin",`<button class="alt" id="chg">${T("ت�
 if($("retry"))$("retry").onclick=route;
 [["t_ex","ex"],["t_qc","qcm"],["t_les","les"],["t_wk","wk"],["t_ea","exam"],["t_rq","rq"]].forEach(([id,k])=>$(id).onclick=()=>tilePage(uid,k).catch(fail));
 }
+const partOf=d=>{if(d.part)return d.part;const les=d.lesson||DEF_LES;if(les!==DEF_LES)return"";const sk=d.s!=null?d.s:(d.q&&d.q[0]&&d.q[0].s!=null?d.q[0].s:null);return sk!=null&&SK[sk]?SK[sk][0]:""};
+const pname=p=>{const k=SK.find(k=>k[0]===p);return k?T(k[0],k[1]):p};
+const lessonParts=(arr,lesOf,partFn,cell)=>[...groupBy(arr,lesOf)].map(([g,items])=>`<h3>${esc(lname(g))}</h3>`+[...groupBy(items,partFn)].map(([p,xs])=>(p?`<h4 style="margin:8px 4px 4px;color:var(--brand)">${esc(pname(p))}</h4>`:"")+`<div class="tiles">${xs.map(cell).join("")}</div>`).join("")).join("");
 async function tilePage(uid,key){
 const D=await studentData(uid),num=D.num;
 const btn=(i,e,label,fresh)=>{const tried=D.done.includes(i)||D.readEx.includes(i);return `<button class="tile${tried?" alt":""}" data-${isFile(i,e)?"fo":"q"}="${i}" style="${fresh?"border:2px solid #b91c1c":""}">${esc(label)}${tried?"<br>✓":""}${fresh?`<br><b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`};
@@ -441,7 +455,7 @@ if(key==="ex"){
  const ids=D.ex.map(x=>x.id),fresh=new Set(newIds(uid,"ex",ids));
  const corr=D.corr.map(x=>`<button class="tile alt" style="background:#eef2ff;border-color:#4f46e5;color:#3730a3" data-nk="${esc(x.k)}" data-nm="${x.ms}" data-sol="${x.sol||""}">${esc(x.t)}</button>`).join("");
  body=(corr?`<h3>${T("تصحيحات وحلول جديدة","Nouvelles corrections")}</h3><div class="tiles">${corr}</div>`:"")+(D.unread.length?`<button class="alt" id="notes2">${T("ملاحظة أرسلها الأستاذ","Remarque du professeur")} (${D.unread.length})</button>`:"")
- +[...groupBy(D.ex,x=>x.data().lesson||DEF_LES)].map(([g,arr])=>`<h3>${esc(lname(g))}</h3><div class="tiles">${arr.map(x=>btn(x.id,x.data(),lbl(x),fresh.has(x.id))).join("")}</div>`).join("");
+ +lessonParts(D.ex,x=>x.data().lesson||DEF_LES,x=>partOf(x.data()),x=>btn(x.id,x.data(),lbl(x),fresh.has(x.id)));
  if(!D.ex.length)body+=`<p>${T("لا توجد تمارين بعد","Aucun exercice pour l’instant")}</p>`;
  extra=`<button class="alt" id="solved">${T("التمارين التي حاولتها سابقاً","Exercices déjà tentés")}</button>`;
  seeIds(uid,"ex",ids);
@@ -449,7 +463,7 @@ if(key==="ex"){
 else if(key==="qcm"){
  title="QCM";
  const ids=D.qc.map(x=>x.id),fresh=new Set(newIds(uid,"qcm",ids));
- body=[...groupBy(D.qc,x=>x.data().lesson||DEF_LES)].map(([g,arr])=>`<h3>${esc(lname(g))}</h3><div class="tiles">${arr.map(x=>btn(x.id,x.data(),lbl(x),fresh.has(x.id))).join("")}</div>`).join("")||`<p>${T("لا توجد QCM بعد","Aucun QCM pour l’instant")}</p>`;
+ body=lessonParts(D.qc,x=>x.data().lesson||DEF_LES,x=>partOf(x.data()),x=>btn(x.id,x.data(),lbl(x),fresh.has(x.id)))||`<p>${T("لا توجد QCM بعد","Aucun QCM pour l’instant")}</p>`;
  seeIds(uid,"qcm",ids);
 }
 else if(key==="exam"){
@@ -461,7 +475,8 @@ else if(key==="exam"){
 else if(key==="les"){
  title=T("الدروس","Leçons");
  const ids=D.les.map(x=>x.id),fresh=new Set(newIds(uid,"les",ids));
- body=[...groupBy(D.les,x=>x.lesson||DEF_LES)].map(([g,arr])=>`<h3>${esc(lname(g))}</h3>`+arr.map(x=>`<button class="alt" style="display:block;width:100%;text-align:start;margin:8px 0;padding:14px;${fresh.has(x.id)?"border:2px solid #b91c1c":""}" data-lo="${x.id}">📘 ${esc(x.title)}${x.q?" · QCM":""}${fresh.has(x.id)?` <b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`).join("")).join("")||`<p>${T("لا توجد دروس بعد","Aucune leçon pour l’instant")}</p>`;
+ const lcell=x=>`<button class="alt" style="display:block;width:100%;text-align:start;margin:8px 0;padding:14px;${fresh.has(x.id)?"border:2px solid #b91c1c":""}" data-lo="${x.id}">📘 ${esc(x.title)}${x.q?" · QCM":""}${fresh.has(x.id)?` <b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`;
+ body=[...groupBy(D.les,x=>x.lesson||DEF_LES)].map(([g,items])=>`<h3>${esc(lname(g))}</h3>`+[...groupBy(items,x=>x.part||"")].map(([p,xs])=>(p?`<h4 style="margin:8px 4px 4px;color:var(--brand)">${esc(pname(p))}</h4>`:"")+xs.map(lcell).join("")).join("")).join("")||`<p>${T("لا توجد دروس بعد","Aucune leçon pour l’instant")}</p>`;
  seeIds(uid,"les",ids);
 }
 else if(key==="wk"){
@@ -485,10 +500,18 @@ if($("notes2"))$("notes2").onclick=()=>notePage(uid).catch(fail);
 if($("mast"))$("mast").onclick=()=>masteryPage(uid,()=>tilePage(uid,"wk").catch(fail)).catch(fail);
 if($("rq"))$("rq").onclick=async()=>{const ss=[...document.querySelectorAll(".rsc:checked")].map(c=>+c.value),l=+$("rl").value,n=+$("rn").value||1;if(!ss.length)return alert(T("اختر مجالاً واحداً على الأقل","Choisis au moins un domaine"));try{const t=Date.now();await F.updateDoc(doc("students",uid),{reqs:F.arrayUnion(...ss.map((s,i)=>({s,l,n,id:"r"+t+"_"+i,at:t,done:false})))});alert(T("✓ أُرسل طلبك إلى الأستاذ","✓ Demande envoyée au professeur"));route()}catch(e){fail(e)}};
 scrollTo(0,0)}
-// اختيار الدرس عند الإرسال (للأستاذ)
-async function lessonNames(){const [a,b]=await Promise.all([F.getDocs(col("exercises")),F.getDocs(col("lessons"))]);const s=new Set([DEF_LES]);[...a.docs,...b.docs].forEach(x=>{const l=x.data().lesson;if(l)s.add(l)});return[...s]}
-const pickerHtml=names=>`<div style="margin:6px 0"><b>${T("الدرس","Leçon")}</b><select id="lpk">${names.map(n=>`<option value="${esc(n)}">${esc(lname(n))}</option>`).join("")}<option value="__exam">${T("اختبار (ليس درساً)","Test (pas une leçon)")}</option><option value="__new">${T("درس جديد...","Nouvelle leçon…")}</option></select><input id="lpn" placeholder="${T("اسم الدرس الجديد","Nom de la nouvelle leçon")}"></div>`;
-const pickLesson=()=>{const v=$("lpk").value;if(v==="__exam")return{exam:true,lesson:null};if(v==="__new"){const n=$("lpn").value.trim();if(!n){alert(T("اكتب اسم الدرس الجديد","Écris le nom de la nouvelle leçon"));return null}return{exam:false,lesson:n}}return{exam:false,lesson:v}};
+// ===== اختيار الدرس والجزء عند الإرسال (للأستاذ) =====
+let PARTS={};
+async function lessonNames(){const [a,b]=await Promise.all([F.getDocs(col("exercises")),F.getDocs(col("lessons"))]);const s=new Set([DEF_LES]);PARTS={[DEF_LES]:SK.map(k=>k[0])};
+[...a.docs,...b.docs].forEach(x=>{const d=x.data(),l=d.lesson;if(l)s.add(l);if(l&&d.part&&l!==DEF_LES){PARTS[l]=PARTS[l]||[];if(!PARTS[l].includes(d.part))PARTS[l].push(d.part)}});
+return[...s]}
+const partOptions=ps=>`<option value="">${T("بدون جزء","Sans partie")}</option>${ps.map(p=>`<option value="${esc(p)}">${esc(pname(p))}</option>`).join("")}<option value="__new">${T("جزء جديد...","Nouvelle partie…")}</option>`;
+const pickerHtml=names=>`<div style="margin:6px 0"><b>${T("الدرس","Leçon")}</b><select id="lpk" data-parts="${esc(JSON.stringify(PARTS))}">${names.map(n=>`<option value="${esc(n)}">${esc(lname(n))}</option>`).join("")}<option value="__exam">${T("اختبار (ليس درساً)","Test (pas une leçon)")}</option><option value="__new">${T("درس جديد...","Nouvelle leçon…")}</option></select> <input id="lpn" placeholder="${T("اسم الدرس الجديد","Nom de la nouvelle leçon")}"></div><div style="margin:6px 0"><b>${T("الجزء","Partie")}</b><select id="lpp">${partOptions(PARTS[names[0]]||[])}</select> <input id="lpq" placeholder="${T("اسم الجزء الجديد","Nom de la nouvelle partie")}"></div>`;
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="lpk"){const m=JSON.parse(e.target.dataset.parts||"{}");const pp=$("lpp");if(pp)pp.innerHTML=partOptions(m[e.target.value]||[])}});
+const pickLesson=()=>{const v=$("lpk").value;if(v==="__exam")return{exam:true,lesson:null,part:""};let lesson=v;if(v==="__new"){lesson=$("lpn").value.trim();if(!lesson){alert(T("اكتب اسم الدرس الجديد","Écris le nom de la nouvelle leçon"));return null}}
+let part=$("lpp")?$("lpp").value:"";if(part==="__new"){part=$("lpq").value.trim();if(!part){alert(T("اكتب اسم الجزء الجديد","Écris le nom de la nouvelle partie"));return null}}
+return{exam:false,lesson,part}};
+const lfOf=pl=>pl.exam?{kind:"exam"}:{lesson:pl.lesson,...(pl.part?{part:pl.part}:{})};
 
 // ===== الدروس =====
 const parseLQ=t=>String(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split("|").map(x=>x.trim());if(p.length<6)return null;const k=(p[5]||"").toUpperCase();if(k.length!==1||!"ABCD".includes(k))return null;return{t:p[0],o:[p[1],p[2],p[3],p[4]],k}}).filter(Boolean);
@@ -503,7 +526,7 @@ if(!title)return alert(T("اكتب عنوان الدرس","Titre obligatoire"));
 if(raw.split("\n").filter(l=>l.trim()).length!==qq.length)return alert(T("صيغة QCM غير صحيحة في بعض الأسطر","Format QCM incorrect"));
 if(!text&&!f&&!qq.length)return alert(T("أضف نصاً أو ملفاً أو QCM","Ajoute un texte, un fichier ou un QCM"));
 if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
-const pl=pickLesson();if(!pl)return;const o={title,at:Date.now(),to:ts,lesson:pl.exam?DEF_LES:pl.lesson};if(text)o.text=text;
+const pl=pickLesson();if(!pl)return;const o={title,at:Date.now(),to:ts,lesson:pl.exam?DEF_LES:pl.lesson,...(pl.part&&!pl.exam?{part:pl.part}:{})};if(text)o.text=text;
 if(f){o.file=await readFile(f);if(o.file.length>900000)return alert(T("الملف كبير، استعمل صورة أصغر أو PDF أخف","Fichier trop lourd"))}
 if(qq.length){o.q=qq.map(x=>({t:x.t,o:x.o}))}
 const lid="L"+Date.now();$("ls").disabled=true;await F.setDoc(doc("lessons",lid),o);if(qq.length)await F.setDoc(doc("answerKeys","lesson_"+lid),{k:qq.map(x=>x.k).join("")});alert("✓");lessonsTeacher(list).catch(fail)}catch(x){fail(x)}};
@@ -555,7 +578,7 @@ const pl=pickLesson();if(!pl)return;
 const useB=$("rp_b").checked,useQ=$("rp_q").checked,useF=$("rp_f").checked,useT=$("rp_t").checked,all=$("rp_all").checked;
 if(!useB&&!useQ&&!useF&&!useT)return alert(T("اختر نوعاً واحداً على الأقل","Choisis au moins un type"));
 const title=$("rp_title").value.trim()||T(SK[s][0],SK[s][1]);
-const LF=pl.exam?{kind:"exam"}:{lesson:pl.lesson};
+const LF=lfOf(pl);
 const [pb,pq]=await Promise.all([useB?pickBank(uid,s,l,+$("rp_bn").value||0):[],useQ?pickQBank(s,l,+$("rp_qn").value||0):[]]);
 const texts=pb.map(p=>p.x);if(useT&&$("rp_text").value.trim())texts.push($("rp_text").value.trim());
 let file=null;if(useF){const f=$("rp_file").files[0];if(!f)return alert(T("اختر ملفاً","Choisis un fichier"));file=await readFile(f);if(file.length>900000)return alert(T("الملف كبير، استعمل صورة أصغر","Fichier trop lourd"))}
@@ -567,9 +590,45 @@ if(all){const e={};if(texts.length)e.text=texts.join("\n\n");if(file)e.file=file
 else{texts.forEach(tx=>items.push({id:"ex"+(t0+k++),data:base({text:tx,s})}));
  if(file)items.push({id:"ex"+(t0+k++),data:base({file})});
  if(qItems.length)items.push({id:"ex"+(t0+k++),data:base({q:qItems}),key:qk})}
-for(const it of items){if(it.key)await F.setDoc(doc("answerKeys",it.id),{k:it.key});await F.setDoc(doc("exercises",it.id),it.data)}
+for(const it of items){if(it.key)await F.setDoc(doc("answerKeys",it.id),{k:it.key});await F.setDoc(doc("exercises",it.id),it.data);await propagate(it.data,it.key||null)}
 const ref=doc("students",uid),cur=(await F.getDoc(ref)).data();await F.updateDoc(ref,{reqs:(cur.reqs||[]).map(q=>q.id==rid?{...q,done:true}:q)});
 alert("✓");route()}catch(x){fail(x)}};
+}
+// ===== المراجعات (الأستاذ) =====
+async function propagate(d,key){if(d.kind==="exam"||d.review)return;const les=d.lesson||DEF_LES;
+const revs=(await F.getDocs(col("reviews"))).docs.map(x=>({id:x.id,...x.data()})).filter(r=>r.lesson===null||r.lesson===les);
+let n=0;for(const r of revs)for(const uid of r.to||[]){const nid="rv"+Date.now()+"_p"+(n++);const {to,...rest}=d;await F.setDoc(doc("exercises",nid),{...rest,to:uid,review:r.id});if(key)await F.setDoc(doc("answerKeys",nid),{k:key})}}
+async function copyExisting(rid,lesson,uids){
+const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>{const d=x.data();if(d.review||d.kind==="exam")return false;return lesson===null||(d.lesson||DEF_LES)===lesson});
+let n=0;for(const x of ex){const d=x.data(),kd=(await F.getDoc(doc("answerKeys",x.id))).data();
+ for(const uid of uids){const nid="rv"+Date.now()+"_c"+(n++);const {to,hide,...rest}=d;await F.setDoc(doc("exercises",nid),{...rest,to:uid,review:rid});if(kd&&kd.k)await F.setDoc(doc("answerKeys",nid),{k:kd.k})}}
+return n}
+async function deleteReview(rid){const ex=(await F.getDocs(col("exercises"))).docs.filter(x=>x.data().review===rid);
+for(const x of ex){await F.deleteDoc(x.ref);await F.deleteDoc(doc("answerKeys",x.id)).catch(()=>{})}
+await F.deleteDoc(doc("reviews",rid))}
+async function reviewsTeacher(list){
+const names=await lessonNames();
+const R=(await F.getDocs(col("reviews"))).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(b.id).localeCompare(String(a.id)));
+show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("المراجعات","Révisions")}</h2>
+<div class="c"><b>${T("مراجعة جديدة","Nouvelle révision")}</b><input id="rvt" value="${T("مراجعة عامة","Révision générale")}">
+<div style="margin:6px 0"><b>${T("النطاق","Portée")}</b><select id="rvs"><option value="__all">${T("مراجعة شاملة (كل الدروس)","Révision générale (toutes les leçons)")}</option>${names.map(n=>`<option value="${esc(n)}">${esc(lname(n))}</option>`).join("")}</select></div>
+${pickStudents(list)}<button id="rvc">${T("إنشاء المراجعة","Créer la révision")}</button></div>
+${R.map(r=>`<div class="c"><b>${esc(r.title)}</b> <small style="color:var(--muted)">${r.lesson===null?T("شاملة","Générale"):esc(lname(r.lesson))}</small><div>${(r.to||[]).length} ${T("تلميذ","élève(s)")}</div>
+<input type="file" id="rf_${r.id}" accept="image/*,application/pdf"><input id="rt_${r.id}" placeholder="${T("أو نص","ou texte")}"><button class="alt" data-rva="${r.id}">${T("إضافة للمراجعة","Ajouter à la révision")}</button><button class="alt" data-rvd="${r.id}" style="color:#b91c1c">${T("حذف المراجعة","Supprimer la révision")}</button></div>`).join("")||`<p>${T("لا توجد مراجعات بعد","Aucune révision")}</p>`}`);
+$("back").onclick=route;
+$("rvc").onclick=async()=>{try{const title=$("rvt").value.trim(),sc=$("rvs").value,ts=chosen();
+if(!title)return alert(T("اكتب عنوان المراجعة","Titre obligatoire"));if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis au moins un élève"));
+const id="R"+Date.now(),lesson=sc==="__all"?null:sc;
+$("rvc").disabled=true;await F.setDoc(doc("reviews",id),{title,lesson,to:ts,at:Date.now()});await copyExisting(id,lesson,ts);
+alert("✓");reviewsTeacher(list).catch(fail)}catch(x){fail(x)}};
+document.querySelectorAll("[data-rva]").forEach(b=>b.onclick=async()=>{try{const rid=b.dataset.rva,r=R.find(x=>x.id===rid),f=$("rf_"+rid).files[0],tx=$("rt_"+rid).value.trim();
+if(!f&&!tx)return alert(T("أضف ملفاً أو نصاً","Ajoute un fichier ou un texte"));
+const d={title:f?f.name.replace(/\.[^.]+$/,""):tx.slice(0,40),lesson:r.lesson||DEF_LES};
+if(f){d.file=await readFile(f);if(d.file.length>900000)return alert(T("الملف كبير: استعمل صورة أصغر","Fichier trop lourd"))}
+if(tx)d.text=tx;
+let n=0;for(const uid of r.to||[])await F.setDoc(doc("exercises","rv"+Date.now()+"_f"+(n++)),{...d,to:uid,review:rid});
+alert("✓");reviewsTeacher(list).catch(fail)}catch(x){fail(x)}});
+document.querySelectorAll("[data-rvd]").forEach(b=>b.onclick=async()=>{if(!confirm(T("حذف هذه المراجعة وكل ما فيها؟","Supprimer cette révision et son contenu ?")))return;try{await deleteReview(b.dataset.rvd);reviewsTeacher(list).catch(fail)}catch(x){fail(x)}});
 }
 function route(){stack=[];cur=null;const u=auth.currentUser;if(!u)return login();(u.uid==TEACHER?teacher():student(u.uid)).catch(fail)}
 // زر الرجوع في الهاتف: يعيد التلميذ إلى الصفحة السابقة داخل الموقع
