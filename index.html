@@ -350,8 +350,29 @@ w.document.write(`<!doctype html><html lang="${lang}" dir="${T("rtl","ltr")}"><h
 async function qcmPage(list){const names=await lessonNames();
 show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("إرسال QCM","Envoyer un QCM")}</h2>
 <div class="c"><select id="qi"><option value="qcm1">QCM 1</option><option value="qcm2">QCM 2</option></select><input id="qt" placeholder="${T("عنوان الواجب","Titre")}" value="QCM"></div>
-${pickerHtml(names)}${pickStudents(list)}<button id="qs">${T("إرسال","Envoyer")}</button>`);
+${pickerHtml(names)}${pickStudents(list)}
+<div class="c"><b>${T("QCM جديد (دون حذف الباقي)","Nouveau QCM (sans effacer les autres)")}</b>
+<input id="qn" placeholder="${T("عنوان QCM الجديد","Titre du nouveau QCM")}">
+<textarea id="qp" rows="6" dir="ltr" placeholder="question | A | B | C | D | A"></textarea>
+${T("أو ملف txt (تُنقل أسطره إلى الخانة أعلاه)","Ou fichier txt (ses lignes sont copiées ci-dessus)")}<input type="file" id="qtxt" accept=".txt,text/plain">
+${T("رابط (اختياري)","Lien (facultatif)")}<input id="qlk" dir="ltr" placeholder="https://...">
+${T("ملف PDF أو صورة (اختياري)","PDF ou image (facultatif)")}<input type="file" id="qpf" accept="image/*,application/pdf">
+<button id="qadd">${T("إرسال هذا QCM","Envoyer ce QCM")}</button></div>
+<button id="qs">${T("إرسال","Envoyer")}</button>`);
 $("back").onclick=()=>goBack();
+$("qtxt").onchange=async()=>{try{const f=$("qtxt").files[0];if(f)$("qp").value=await f.text()}catch(x){fail(x)}};
+$("qadd").onclick=async()=>{try{const title=$("qn").value.trim(),raw=$("qp").value,qq=parseLQ(raw),link=$("qlk").value.trim(),pf=$("qpf").files[0],ts=chosen(),pl=pickLesson();if(!pl)return;const LF=lfOf(pl);
+if(!title)return alert(T("اكتب عنوان QCM","Titre obligatoire"));
+if(raw.split("\n").filter(l=>l.trim()).length!==qq.length)return alert(T("صيغة QCM غير صحيحة في بعض الأسطر","Format QCM incorrect"));
+if(!qq.length&&!link&&!pf)return alert(T("أضف أسئلة أو رابطاً أو ملفاً","Ajoute des questions, un lien ou un fichier"));
+if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
+const base={title,...LF};if(qq.length)base.q=qq.map(x=>({t:x.t,o:x.o}));if(link)base.link=link;
+if(pf){base.file=await readFile(pf);if(base.file.length>900000)return alert(T("الملف كبير، استعمل ملفاً أخف","Fichier trop lourd"))}
+const k=qq.length?qq.map(x=>x.k).join(""):null;
+$("qadd").disabled=true;const t0=Date.now();
+await propagate(base,k);
+await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return (k?F.setDoc(doc("answerKeys",id),{k}):Promise.resolve()).then(()=>F.setDoc(doc("exercises",id),{...base,to}))}));
+alert(T("تم الإرسال","Envoyé"));route()}catch(x){$("qadd").disabled=false;fail(x)}};
 $("qs").onclick=async()=>{try{const i=$("qi").value,ts=chosen(),pl=pickLesson();if(!pl)return;const LF=lfOf(pl);if(!ts.length)return alert(T("اختر تلميذاً واحداً على الأقل","Choisis un élève"));
 const k=(await F.getDoc(doc("answerKeys",i))).data()?.k;if(!k)return alert(T("أدخل أجوبة QCM أولاً (زر نشر QCM)","Entre d’abord les réponses (bouton Publier QCM)"));
 $("qs").disabled=true;const t0=Date.now(),q=Q[i].q.map(([t,a,b,c,d,s])=>({t,o:[a,b,c,d],s}));
