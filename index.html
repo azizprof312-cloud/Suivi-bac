@@ -525,8 +525,9 @@ if($("rq"))$("rq").onclick=async()=>{const ss=[...document.querySelectorAll(".rs
 scrollTo(0,0)}
 // ===== اختيار الدرس والجزء عند الإرسال (للأستاذ) =====
 let PARTS={};
-async function lessonNames(){const [a,b]=await Promise.all([F.getDocs(col("exercises")),F.getDocs(col("lessons"))]);const s=new Set([DEF_LES]);PARTS={[DEF_LES]:SK.map(k=>k[0])};
+async function lessonNames(){const [a,b,c]=await Promise.all([F.getDocs(col("exercises")),F.getDocs(col("lessons")),F.getDocs(col("structure"))]);const s=new Set([DEF_LES]);PARTS={[DEF_LES]:SK.map(k=>k[0])};
 [...a.docs,...b.docs].forEach(x=>{const d=x.data(),l=d.lesson;if(l)s.add(l);if(l&&d.part&&l!==DEF_LES){PARTS[l]=PARTS[l]||[];if(!PARTS[l].includes(d.part))PARTS[l].push(d.part)}});
+c.docs.forEach(x=>{const d=x.data();if(!d.lesson||d.lesson===DEF_LES)return;s.add(d.lesson);if(d.part){PARTS[d.lesson]=PARTS[d.lesson]||[];if(!PARTS[d.lesson].includes(d.part))PARTS[d.lesson].push(d.part)}});
 return[...s]}
 const partOptions=ps=>`<option value="">${T("بدون جزء","Sans partie")}</option>${ps.map(p=>`<option value="${esc(p)}">${esc(pname(p))}</option>`).join("")}<option value="__new">${T("جزء جديد...","Nouvelle partie…")}</option>`;
 const pickerHtml=names=>`<div style="margin:6px 0"><b>${T("الدرس","Leçon")}</b><select id="lpk" data-parts="${esc(JSON.stringify(PARTS))}">${names.map(n=>`<option value="${esc(n)}">${esc(lname(n))}</option>`).join("")}<option value="__exam">${T("اختبار (ليس درساً)","Test (pas une leçon)")}</option><option value="__new">${T("درس جديد...","Nouvelle leçon…")}</option></select> <input id="lpn" placeholder="${T("اسم الدرس الجديد","Nom de la nouvelle leçon")}"></div><div style="margin:6px 0"><b>${T("الجزء","Partie")}</b><select id="lpp">${partOptions(PARTS[names[0]]||[])}</select> <input id="lpq" placeholder="${T("اسم الجزء الجديد","Nom de la nouvelle partie")}"></div>`;
