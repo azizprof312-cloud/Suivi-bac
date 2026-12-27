@@ -459,7 +459,7 @@ const treeHtml=(items,lesOf,partFn,cell,S)=>{
   return `<h3>${esc(lname(g))}</h3>`+dir+inner+(!ps.length&&!direct.length?emp:"");
  }).join("");
 };
-async function tilePage(uid,key){
+async function tilePage(uid,key,only){
 const D=await studentData(uid),num=D.num;
 const btn=(i,e,label,fresh)=>{const tried=D.done.includes(i)||D.readEx.includes(i);return `<button class="tile${tried?" alt":""}" data-${isFile(i,e)?"fo":"q"}="${i}" style="${fresh?"border:2px solid #b91c1c":""}">${esc(label)}${tried?"<br>✓":""}${fresh?`<br><b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`};
 const lbl=x=>lab(num.get(x.id));
@@ -487,11 +487,19 @@ else if(key==="exam"){
  seeIds(uid,"exam",ids);
 }
 else if(key==="les"){
- title=T("الدروس","Leçons");
  const ids=D.les.map(x=>x.id),fresh=new Set(newIds(uid,"les",ids));
- const lcell=x=>`<button class="alt" style="display:block;width:100%;text-align:start;margin:8px 0;padding:14px;${fresh.has(x.id)?"border:2px solid #b91c1c":""}" data-lo="${x.id}">📘 ${esc(x.title)}${x.q?" · QCM":""}${x.empty&&!x.q&&!x.file&&!x.text?` <small style="color:var(--muted)">${T("لا يوجد شيء بعد","Rien pour l’instant")}</small>`:""}${fresh.has(x.id)?` <b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`;
- body=treeHtml(D.les,x=>x.lesson||DEF_LES,x=>x.part||"",lcell,D.st)||`<p>${T("لا توجد دروس بعد","Aucune leçon pour l’instant")}</p>`;
- seeIds(uid,"les",ids);
+ const gOf=x=>x.lesson||DEF_LES;
+ const lcell=x=>`<button class="tile alt" data-lo="${x.id}" style="${fresh.has(x.id)?"border:2px solid #b91c1c":""}">📘 ${esc(x.title)}${x.q?"<br>QCM":""}${fresh.has(x.id)?`<br><b style="color:#b91c1c">● ${T("جديد","Nouveau")}</b>`:""}</button>`;
+ if(!only){
+  title=T("الدروس","Leçons");
+  const keys=[...new Set([...Object.keys(D.st),...D.les.map(gOf)])];
+  body=keys.length?`<div class="tiles">${keys.map(g=>{const n=D.les.filter(x=>gOf(x)===g&&fresh.has(x.id)).length;return `<button class="tile alt" data-lg="${esc(g)}" style="${n?"border:2px solid #b91c1c":""}">${esc(lname(g))}${n?`<br><b style="color:#b91c1c">● ${n}</b>`:""}</button>`}).join("")}</div>`:`<p>${T("لا توجد دروس بعد","Aucune leçon pour l’instant")}</p>`;
+ }else{
+  title=lname(only);
+  const mine=D.les.filter(x=>gOf(x)===only);
+  body=treeHtml(mine,gOf,x=>x.part||"",lcell,{[only]:D.st[only]||[]});
+  seeIds(uid,"les",mine.map(x=>x.id));
+ }
 }
 else if(key==="wk"){
  title=T("نقاط الضعف","Points faibles");
@@ -507,6 +515,7 @@ $("bk").onclick=route;
 document.querySelectorAll("[data-fo]").forEach(b=>b.onclick=()=>filePage(uid,b.dataset.fo).catch(fail));
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>quiz(uid,b.dataset.q));
 document.querySelectorAll("[data-lo]").forEach(b=>b.onclick=()=>lessonPage(uid,b.dataset.lo).catch(fail));
+document.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>tilePage(uid,"les",b.dataset.lg).catch(fail));
 document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>weakPage(uid,+b.dataset.wk).catch(fail));
 document.querySelectorAll("[data-nk]").forEach(b=>b.onclick=()=>{markSeen("seen_"+uid,b.dataset.nk,b.dataset.nm);if(b.dataset.sol)return solPage(uid,b.dataset.sol).catch(fail);solvedPage(uid).catch(fail)});
 if($("solved"))$("solved").onclick=()=>solvedPage(uid).catch(fail);
@@ -528,12 +537,25 @@ if(lesson&&lesson!==DEF_LES)F.setDoc(doc("structure",encodeURIComponent(lesson+"
 const lfOf=pl=>pl.exam?{kind:"exam"}:{lesson:pl.lesson,...(pl.part?{part:pl.part}:{})};
 
 // ===== الدروس =====
+async function lessonDetailTeacher(list,g){
+ const S=await structOf(),parts=S[g]||[];
+ const L=(await F.getDocs(col("lessons"))).docs.map(x=>x.data()).filter(x=>(x.lesson||DEF_LES)===g);
+ const cnt=p=>L.filter(x=>(x.part||"")===p).length;
+ show(`<button id="back">${T("رجوع","Retour")}</button><h2>${esc(lname(g))}</h2>
+<div class="c"><b>${T("إضافة عنوان جديد (جزء) داخل هذا الدرس","Ajouter un titre (partie) dans cette leçon")}</b><input id="np" placeholder="${T("اسم الجزء الجديد","Nom de la nouvelle partie")}"><button id="nap">${T("إضافة","Ajouter")}</button></div>
+<div class="tiles">${parts.map(p=>`<button class="tile alt">${esc(pname(p))}<br><small>${cnt(p)} ${T("عنصر","élément(s)")}</small></button>`).join("")}</div>
+${parts.length?"":`<p>${T("لا توجد أجزاء بعد","Aucune partie pour l’instant")}</p>`}`);
+ $("back").onclick=()=>lessonsTeacher(list).catch(fail);
+ $("nap").onclick=async()=>{try{const p=$("np").value.trim();if(!p)return alert(T("اكتب اسم الجزء","Écris le nom de la partie"));await F.setDoc(doc("structure",encodeURIComponent(g+"|"+p)),{lesson:g,part:p});lessonDetailTeacher(list,g).catch(fail)}catch(x){fail(x)}};
+}
 const parseLQ=t=>String(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split("|").map(x=>x.trim());if(p.length<6)return null;const k=(p[5]||"").toUpperCase();if(k.length!==1||!"ABCD".includes(k))return null;return{t:p[0],o:[p[1],p[2],p[3],p[4]],k}}).filter(Boolean);
 async function lessonsTeacher(list){const names=await lessonNames();
 const L=(await F.getDocs(col("lessons"))).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(b.id).localeCompare(String(a.id)));
-show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("الدروس","Leçons")}</h2>
+const SL=await structOf(),lk=[...new Set([...Object.keys(SL),...L.map(x=>x.lesson||DEF_LES)])];
+show(`<button id="back">${T("رجوع","Retour")}</button><h2>${T("الدروس","Leçons")}</h2><div class="tiles">${lk.map(g=>`<button class="tile alt" data-tg="${esc(g)}">${esc(lname(g))}</button>`).join("")}</div>
 <div class="c"><b>${T("درس جديد","Nouvelle leçon")}</b><input id="lt" placeholder="${T("عنوان الدرس","Titre de la leçon")}"><textarea id="lx" rows="5" placeholder="${T("نص الدرس (اختياري)","Texte (facultatif)")}"></textarea>${T("ملف PDF أو صورة (اختياري)","Fichier PDF ou image (facultatif)")}<input type="file" id="lf" accept="image/*,application/pdf"><hr>${T("QCM (اختياري): سطر لكل سؤال بهذه الصيغة","QCM (facultatif) : une ligne par question, au format")}<div dir="ltr" style="font-size:13px">question | A | B | C | D | A</div><textarea id="lq" rows="5" dir="ltr"></textarea>${pickerHtml(names)}<button class="alt" id="sa">${T("إضافة العنوان فقط (بدون محتوى)","Ajouter le titre seulement")}</button><p style="color:var(--muted);font-size:13px">${T("يظهر هذا الدرس لكل التلاميذ الذين فعّلت لهم خانة الدروس","Visible par tous les élèves dont la case Leçons est cochée")}</p><button id="ls">${T("إرسال الدرس","Envoyer la leçon")}</button></div>
 ${L.map(x=>`<div class="c"><b>${esc(x.title)}</b> <small style="color:var(--muted)">${x.at?new Date(x.at).toLocaleDateString("fr-FR"):""}</small><div>${(x.to||[]).length} ${T("تلميذ","élève(s)")}${x.q?" · QCM ("+x.q.length+")":""}${x.file?" · PDF":""}${x.text?" · "+T("نص","texte"):""}</div><button class="alt" data-ld="${x.id}" style="color:#b91c1c">${T("حذف الدرس","Supprimer la leçon")}</button></div>`).join("")||`<p>${T("لا توجد دروس بعد","Aucune leçon pour l’instant")}</p>`}`);
+document.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>lessonDetailTeacher(list,b.dataset.tg).catch(fail));
 $("back").onclick=route;
 $("sa").onclick=()=>{try{const pl=pickLesson();if(!pl)return;if(pl.exam)return alert(T("اختر درساً","Choisis une leçon"));alert(T("✓ أُضيف العنوان للتلاميذ","✓ Titre ajouté pour les élèves"));lessonsTeacher(list).catch(fail)}catch(x){fail(x)}};
 $("ls").onclick=async()=>{try{const title=$("lt").value.trim(),text=$("lx").value.trim(),f=$("lf").files[0],raw=$("lq").value,qq=parseLQ(raw),ts=list.filter(x=>x.data().seeLes).map(x=>x.id);
