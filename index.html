@@ -194,7 +194,7 @@ const firstPwd=(name,u)=>{const t=String(name).replace(/\s+/g,"").toLowerCase().
 function changePwd(){show(`<button class="alt" id="cb">${T("رجوع","Retour")}</button><h2>${T("اختر كلمة سر جديدة","Choisis un nouveau mot de passe")}</h2><input id="p1" type="password" placeholder="${T("6 أحرف أو أكثر","6 caractères minimum")}"><input id="p2" type="password" placeholder="${T("أعد كتابتها","Confirme")}"><button id="ok">${T("حفظ","Enregistrer")}</button>`);
 $("cb").onclick=()=>goBack();
 $("ok").onclick=()=>{const a=$("p1").value;if(a.length<6||a!==$("p2").value||a===typed)return alert(T("6 أحرف على الأقل، متطابقة ومختلفة عن الأولى","6 caractères minimum, identiques et différents de l’ancien"));
-A.updatePassword(auth.currentUser,a).then(()=>{typed="";alert(T("تم تغيير كلمة السر","Mot de passe modifié"));route()},e=>e.code=="auth/requires-recent-login"?(alert(T("اخرج ثم ادخل من جديد وأعد المحاولة","Reconnecte-toi puis réessaie")),A.signOut(auth)):fail(e))}}
+A.updatePassword(auth.currentUser,a).then(async()=>{typed="";await F.updateDoc(doc("students",auth.currentUser.uid),{mustChange:false}).catch(fail);alert(T("تم تغيير كلمة السر","Mot de passe modifié"));route()},e=>e.code=="auth/requires-recent-login"?(alert(T("اخرج ثم ادخل من جديد وأعد المحاولة","Reconnecte-toi puis réessaie")),A.signOut(auth)):fail(e))}}
 async function addStudents(names){if(!names.length)return;$("add").disabled=true;
 second=second||A.initializeAuth(initializeApp(app.options,"second"),{persistence:A.inMemoryPersistence});
 const made=[];let n=1,err;
@@ -203,9 +203,11 @@ try{for(const line of names){const part=line.split(/[,،;]/).map(x=>x.trim()),na
 if(!/^[a-z0-9._-]+$/.test(id)){if(part[1]){skip.push(line);continue}id=""}
 let cred,u,p;
 while(!cred){u=id||"eleve"+String(n++).padStart(2,"0");p=firstPwd(name,u);
-try{cred=await A.createUserWithEmailAndPassword(second,u+"@suivi-bac.app",p)}catch(e){if(e.code!="auth/email-already-in-use")throw e;if(id)break}}
+try{cred=await A.createUserWithEmailAndPassword(second,u+"@suivi-bac.app",p)}catch(e){if(e.code!="auth/email-already-in-use")throw e;if(!id)continue;
+ // الحساب موجود: إن كان يتيماً (حُذف تلميذه من التطبيق) وكلمة سره ما زالت الأولى، نعيد استعماله
+ try{const c=await A.signInWithEmailAndPassword(second,u+"@suivi-bac.app",p);if((await F.getDoc(doc("students",c.user.uid))).exists()){await A.signOut(second);break}cred=c}catch{break}}}
 if(!cred){skip.push(line);continue}
-await F.setDoc(doc("students",cred.user.uid),{name,u});made.push(`${name} : ${u} / ${p}`)}}catch(e){err=e}
+await F.setDoc(doc("students",cred.user.uid),{name,u,mustChange:true});made.push(`${name} : ${u} / ${p}`)}}catch(e){err=e}
 if(skip.length)alert(T("لم تُنشأ (اسم الدخول مستعمل أو غير صالح): ","Non créés : ")+skip.join(" | "));
 if(err)fail(err);if(!made.length)return route();
 show(`<h2>${T("احفظ هذه القائمة الآن، فلن تظهر كلمات السر مرة أخرى","Enregistre cette liste : les mots de passe ne seront plus affichés")}</h2><textarea id="out2" dir="ltr" rows="${made.length+2}" readonly>${esc(made.join("\n"))}</textarea><button id="cp">${T("نسخ القائمة","Copier")}</button><button class="alt" id="back">${T("رجوع","Retour")}</button>`);
@@ -408,7 +410,7 @@ const k=(await F.getDoc(doc("answerKeys",i))).data()?.k;if(!k)return alert(T("أ
 $("qs").disabled=true;const t0=Date.now(),q=Q[i].q.map(([t,a,b,c,d,s])=>({t,o:[a,b,c,d],s}));
 propagate({title:$("qt").value||"QCM",q,...LF},k);await Promise.all(ts.map((to,j)=>{const id="ex"+(t0+j);return F.setDoc(doc("answerKeys",id),{k}).then(()=>F.setDoc(doc("exercises",id),{title:$("qt").value||"QCM",to,q,...LF}))}));alert(T("تم الإرسال","Envoyé"));route()}catch(x){fail(x)}}}
 async function questions(){let h="";const all=(await F.getDocs(col("exercises"))).docs;for(const id of new Set([...Object.keys(Q),...all.filter(x=>x.data().q).map(x=>x.id)])){const k=(await F.getDoc(doc("answerKeys",id))).data()?.k;
-const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${T(SK[q[5]][0],SK[q[5]][1])}</div></div>`).join("")}
+const d=all.find(x=>x.id==id)?.data(),Qn=await qs(id,d);h+=`<h2>${esc(d?.title||id.toUpperCase())}</h2>`+Qn.map((q,i)=>`<div class="c q" lang="fr"><b>${i+1}. ${q[0]}</b>${[..."ABCD"].map((l,j)=>`<div>${l}) ${q[j+1]}${k&&k[i]==l?" ✅":""}</div>`).join("")}<div dir="${T("rtl","ltr")}">${SK[q[5]]?T(SK[q[5]][0],SK[q[5]][1]):""}</div></div>`).join("")}
 show(`<button id="back">${T("رجوع","Retour")}</button>`+h);$("back").onclick=()=>goBack();scrollTo(0,0)}
 async function bank(list){const names=await lessonNames();const b=(await F.getDocs(col("bank"))).docs.map(x=>({id:x.id,...x.data()})).sort((x,y)=>x.s-y.s||x.l-y.l);
 const L=[T("سهل","Facile"),T("متوسط","Moyen"),T("صعب","Difficile")];
@@ -485,13 +487,16 @@ ex:exD.filter(x=>kindOf(x.id,x.data())==="ex"),qc:exD.filter(x=>kindOf(x.id,x.da
 }
 async function student(uid){const snap=await F.getDoc(doc("students",uid));
 if(!snap.exists())return show(`<p>${T("لم يُفعَّل حسابك بعد. أخبر الأستاذ.","Compte pas encore activé.")}</p>`);
-if(snap.data().u&&typed===firstPwd(snap.data().name,snap.data().u))return changePwd();
+// كلمة السر ما زالت الأولى: تُحفظ العلامة في Firebase، ويظهر تنبيه أحمر (دون إجبار)
+const dflt=!!snap.data().mustChange||!!(snap.data().u&&typed&&typed===firstPwd(snap.data().name,snap.data().u));
+if(dflt&&!snap.data().mustChange)F.updateDoc(doc("students",uid),{mustChange:true}).catch(()=>{});
 const D=await studentData(uid);F.updateDoc(doc("students",uid),{lastSeen:Date.now()}).catch(()=>{});
 const nEx=newIds(uid,"ex",D.ex.map(x=>x.id)).length,nQc=newIds(uid,"qcm",D.qc.map(x=>x.id)).length,nEa=newIds(uid,"exam",D.ea.map(x=>x.id)).length,nLes=newIds(uid,"les",D.les.map(x=>x.id)).length;
 atHome=true;
-show(`<h2>${esc(D.sd.name)}</h2>${D.exErr?`<div class="c" style="border:2px solid #b91c1c">${T("تعذر تحميل التمارين","Impossible de charger les exercices")}<br><button id="retry">${T("إعادة المحاولة","Réessayer")}</button></div>`:""}<div class="tiles">${tileBtn("t_ex",T("التمارين","Exercices"),nEx+D.corr.length+D.unread.length)}${tileBtn("t_qc","QCM",nQc)}${D.sd.seeLes?tileBtn("t_les",T("الدروس","Leçons"),nLes):""}${tileBtn("t_wk",T("نقاط الضعف","Points faibles"),0)}${tileBtn("t_ea",T("الاختبارات","Tests"),nEa)}${tileBtn("t_rq",T("طلب تمارين","Demander"),0)}</div>`);
+show(`<h2>${esc(D.sd.name)}</h2>${dflt?`<div class="c" style="border:2px solid #b91c1c;background:#fef2f2;color:#b91c1c;font-weight:700">${T("ننصحك بتغيير كلمة السر الأولى الآن","Nous te conseillons de changer ton mot de passe initial")}<br><button class="alt" id="cpw" style="color:#b91c1c;border-color:#b91c1c">${T("تغيير كلمة السر","Changer le mot de passe")}</button></div>`:""}${D.exErr?`<div class="c" style="border:2px solid #b91c1c">${T("تعذر تحميل التمارين","Impossible de charger les exercices")}<br><button id="retry">${T("إعادة المحاولة","Réessayer")}</button></div>`:""}<div class="tiles">${tileBtn("t_ex",T("التمارين","Exercices"),nEx+D.corr.length+D.unread.length)}${tileBtn("t_qc","QCM",nQc)}${D.sd.seeLes?tileBtn("t_les",T("الدروس","Leçons"),nLes):""}${tileBtn("t_wk",T("نقاط الضعف","Points faibles"),0)}${tileBtn("t_ea",T("الاختبارات","Tests"),nEa)}${tileBtn("t_rq",T("طلب تمارين","Demander"),0)}</div>`);
 $("out").insertAdjacentHTML("beforebegin",`<button class="alt" id="chg">${T("تغيير كلمة السر","Changer le mot de passe")}</button>`);$("chg").onclick=changePwd;
 if($("retry"))$("retry").onclick=route;
+if($("cpw"))$("cpw").onclick=changePwd;
 [["t_ex","ex"],["t_qc","qcm"],["t_les","les"],["t_wk","wk"],["t_ea","exam"],["t_rq","rq"]].forEach(([id,k])=>{if($(id))$(id).onclick=()=>tilePage(uid,k).catch(fail)});
 }
 const partOf=d=>{if(d.part)return d.part;const les=d.lesson||DEF_LES;if(les!==DEF_LES)return"";const sk=d.s!=null?d.s:(d.q&&d.q[0]&&d.q[0].s!=null?d.q[0].s:null);return sk!=null&&SK[sk]?SK[sk][0]:""};
