@@ -123,10 +123,24 @@ await propagate(e,qq.length?kq:null);
 alert("✓");route()}catch(x){fail(x)}}}
 
 const msOf=v=>v?.toMillis?v.toMillis():+v||0;
-const getSeen=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}};
-const markSeen=(k,i,ms)=>{try{const z=getSeen(k);z[i]=Math.max(z[i]||0,+ms||0);localStorage.setItem(k,JSON.stringify(z))}catch{}};
+// حالة « تم الاطلاع » تُحفظ في Firebase (وثيقة لكل مستخدم) بدل المتصفح، فتظهر نفسها على كل جهاز
+let SEEN={},seenOk=false,seenTimer=null;
+const getSeen=k=>SEEN[k]||{};
+const markSeen=(k,i,ms)=>{const z=SEEN[k]=SEEN[k]||{};z[i]=Math.max(z[i]||0,+ms||0);saveSeen()};
+function saveSeen(){if(!seenOk)return;clearTimeout(seenTimer);seenTimer=setTimeout(()=>{if(seenOk&&auth.currentUser)F0.setDoc(doc("seen",auth.currentUser.uid),{d:JSON.stringify(SEEN)}).catch(console.error)},500)}
+async function loadSeen(){
+ try{const sn=await F0.getDoc(doc("seen",auth.currentUser.uid));SEEN=sn.exists()?JSON.parse(sn.data().d||"{}"):{};seenOk=true}catch(e){console.error(e);SEEN={};seenOk=false;return}
+ // ترحيل ما كان محفوظاً في هذا المتصفح من قبل، حتى لا تعود كل الإشعارات كأنها جديدة
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^(seen_|sn2_)/.test(k))continue;try{const v=JSON.parse(localStorage.getItem(k));if(k.startsWith("seen_")){const z=SEEN[k]=SEEN[k]||{};for(const j in v)z[j]=Math.max(z[j]||0,v[j]||0)}else if(!SEEN[k])SEEN[k]=v}catch{}}
+ saveSeen();
+}
 const bankSol=(PB,e)=>e.text?(PB.find(p=>p.x==e.text)?.c||""):"";
-const putSol=(uid,id,o)=>F.updateDoc(doc("students",uid),{["sols."+id]:o});
+// الملف (صورة/PDF) يُحفظ في وثيقة منفصلة، ووثيقة التلميذ تحتفظ بالنص فقط، حتى لا تتجاوز حد Firestore
+const putSol=async(uid,id,o)=>{if(o.file){await F.setDoc(doc("solfiles",uid+"__"+id),{file:o.file});const{file,...rest}=o;o={...rest,hasFile:true}}return F.updateDoc(doc("students",uid),{["sols."+id]:o})};
+// يحمل ملف الحل من وثيقته المنفصلة عند الحاجة
+async function solWithFile(uid,id,o){if(!o||!o.hasFile)return o;const sn=await F.getDoc(doc("solfiles",uid+"__"+id));return{...o,file:sn.exists()?sn.data().file:null}}
+// ينقل الملفات القديمة (المحفوظة داخل وثيقة التلميذ) إلى وثائقها المنفصلة
+async function moveOldFiles(uid,sols){for(const id in sols){const o=sols[id];if(o&&o.file){await F.setDoc(doc("solfiles",uid+"__"+id),{file:o.file});const{file,...rest}=o;await F.updateDoc(doc("students",uid),{["sols."+id]:{...rest,hasFile:true}})}}}
 const solOf=(c,e)=>{const o={at:Date.now()};if(c)o.text=c;if(e.s!=null&&HINT[e.s])o.ri=e.s;return o};
 // اختيار أكثر من تلميذ للإرسال
 const pickStudents=(list,pre)=>`<div class="c"><b>${T("اختر التلاميذ (يمكن أكثر من واحد)","Choisis les élèves (plusieurs possibles)")}</b>${list.map(x=>`<label style="display:block;padding:6px 0"><input type="checkbox" class="stc" value="${x.id}" ${x.id==pre?"checked":""} style="width:auto"> ${esc(x.data().name)}</label>`).join("")}</div>`;
@@ -141,7 +155,7 @@ async function examsIndex(){const c=rget("exs");if(rfresh(c))return c.v;const v=
 async function inbox(list){const seen=getSeen("seen_t"),exs=await examsIndex(),out=[];
 for(const u of list)for(const d of await subsCached(u.id)){const ms=msOf(d.data().at),k=u.id+"/"+d.id;if(ms>(seen[k]||0))out.push({k,ms,uid:u.id,id:d.id,name:u.data().name,t:exs[d.id]?.title||d.id.toUpperCase(),file:!exs[d.id]?.hasQ&&!Q[d.id]})}
 return out.sort((a,b)=>b.ms-a.ms)}
-async function solPage(uid,id){const e=await getEx(id);if(!e)return alert(GONE());const d=(await F.getDoc(doc("students",uid))).data();show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${esc(e.title||id)}</h2><div class="c">${attach(e)}</div>${solBox(d.sols?.[id])}`);$("bk").onclick=()=>goBack();scrollTo(0,0)}
+async function solPage(uid,id){const e=await getEx(id);if(!e)return alert(GONE());const d=(await F.getDoc(doc("students",uid))).data();show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${esc(e.title||id)}</h2><div class="c">${attach(e)}</div>${solBox(await solWithFile(uid,id,d.sols?.[id]))}`);$("bk").onclick=()=>goBack();scrollTo(0,0)}
 // التلاميذ الظاهرون فقط، مرتبون حسب الرقم (اسم الدخول)
 const byNum=(a,b)=>String(a.data().u||"").localeCompare(String(b.data().u||""),undefined,{numeric:true});
 const activeStudents=async()=>(await F.getDocs(col("students"))).docs.filter(x=>!x.data().hidden).sort(byNum);
@@ -255,7 +269,7 @@ document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>review(uid,b.data
 document.querySelectorAll("[data-df]").forEach(b=>b.onclick=()=>filePage(uid,b.dataset.df).catch(fail));
 scrollTo(0,0)}
 async function filePage(uid,id){const nm=await numbering(uid);const e=await getEx(id);if(!e)return alert(GONE());const d=(await F.getDoc(doc("students",uid))).data(),done=(await F.getDoc(doc("students",uid,"submissions",id))).exists();
-show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):esc(e.title||id)}</h2><div class="c" id="c_${id}">${attach(e)}${done?`<p>✓ ${T("أرسلت حلك (يمكنك إعادة المحاولة)","Solution envoyée (tu peux refaire)")}</p>`:""}${fileBlock(id,done)}</div>${solBox(d.sols?.[id])}`);
+show(`<button id="bk">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):esc(e.title||id)}</h2><div class="c" id="c_${id}">${attach(e)}${done?`<p>✓ ${T("أرسلت حلك (يمكنك إعادة المحاولة)","Solution envoyée (tu peux refaire)")}</p>`:""}${fileBlock(id,done)}</div>${solBox(await solWithFile(uid,id,d.sols?.[id]))}`);
 $("bk").onclick=()=>goBack(()=>solvedPage(uid).catch(fail));bindFile(uid);scrollTo(0,0)}
 async function quiz(uid,id){const Qn=(await qs(id))||[];if(!Qn.length)return alert(GONE());const ee=(await getEx(id))||{};const nm=await numbering(uid);show(`<button class="alt" id="qb">${T("رجوع","Retour")}</button><h2>${nm.has(id)?lab(nm.get(id)):""}</h2>`+(attach(ee)?`<div class="c">${attach(ee)}</div>`:"")+Qn.map((q,i)=>`<div class="c q" lang="fr">${i+1}. ${q[0]}<input type="hidden" id="a${i}" value="">${[..."ABCD"].map((l,j)=>`<button class="alt" data-qi="${i}" data-v="${l}" style="display:block;width:100%;text-align:left;direction:ltr;margin:4px 0">${l}) ${q[j+1]}</button>`).join("")}</div>`).join("")+`<button id="send">${T("إرسال","Envoyer")}</button>`);
 $("qb").onclick=()=>goBack();document.querySelectorAll("[data-qi]").forEach(b=>b.onclick=()=>{$("a"+b.dataset.qi).value=b.dataset.v;document.querySelectorAll(`[data-qi="${b.dataset.qi}"]`).forEach(o=>o.className=o.dataset.v==b.dataset.v?"":"alt")});
@@ -292,6 +306,7 @@ document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>{markSeen("seen_
 if($("nall"))$("nall").onclick=()=>{inb.forEach(x=>markSeen("seen_t",x.k,x.ms));$("nb").remove()}}
 // صفحة تفاصيل التلميذ للأستاذ: ما أنجزه، ما لم ينجزه، نقاط الضعف، التصحيحات، وإرسال ملاحظات
 async function studentDetail(uid){
+await moveOldFiles(uid,(await F.getDoc(doc("students",uid))).data().sols||{}).catch(console.error);
 const sd=(await F.getDoc(doc("students",uid))).data(),{s,done}=await results(uid);
 const ex=(await safeDocs(myEx(uid))).filter(x=>!(x.data().hide||[]).includes(uid));
 const dn=ex.filter(x=>done.includes(x.id)),td=ex.filter(x=>!done.includes(x.id));
@@ -449,8 +464,8 @@ const DEF_LES="الأعداد العقدية";
 const lname=g=>g===DEF_LES?T(DEF_LES,"Nombres complexes"):g;
 const kindOf=(id,e)=>e.kind==="exam"?"exam":(e.kind==="combo"?"ex":((e.q||Q[id])?"qcm":"ex"));
 const LKEY=(uid,t)=>"sn2_"+uid+"_"+t;
-const getSn=(uid,t)=>{try{const v=localStorage.getItem(LKEY(uid,t));return v==null?null:JSON.parse(v)}catch{return null}};
-const setSn=(uid,t,ids)=>{try{localStorage.setItem(LKEY(uid,t),JSON.stringify(ids))}catch{}};
+const getSn=(uid,t)=>SEEN[LKEY(uid,t)]??null;
+const setSn=(uid,t,ids)=>{SEEN[LKEY(uid,t)]=ids;saveSeen()};
 const newIds=(uid,t,ids)=>{const s=getSn(uid,t);if(s==null){setSn(uid,t,ids);return[]}return ids.filter(x=>!s.includes(x))};
 const seeIds=(uid,t,ids)=>{const s=getSn(uid,t)||[];setSn(uid,t,[...new Set([...s,...ids])])};
 const groupBy=(arr,f)=>{const m=new Map();arr.forEach(x=>{const k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)});return m};
@@ -772,5 +787,5 @@ function goBack(fb=route){if(stack.length&&auth.currentUser)history.back();else 
 const trk=f=>async function(...a){if(!restoring){if(cur&&cur.f===f&&cur.a.length===a.length&&a.every((v,i)=>typeof v==="object"||v===cur.a[i])){cur={f,a};history.replaceState({n:stack.length},"")}else{if(cur)stack.push(cur);cur={f,a};history.pushState({n:stack.length},"")}}return f(...a)};
 notePage=trk(notePage);solvedPage=trk(solvedPage);filePage=trk(filePage);quiz=trk(quiz);review=trk(review);weakPage=trk(weakPage);masteryPage=trk(masteryPage);solPage=trk(solPage);changePwd=trk(changePwd);homework=trk(homework);gradePage=trk(gradePage);studentDetail=trk(studentDetail);tilePage=trk(tilePage);lessonPage=trk(lessonPage);lessonsTeacher=trk(lessonsTeacher);lessonDetailTeacher=trk(lessonDetailTeacher);reviewsTeacher=trk(reviewsTeacher);replyPage=trk(replyPage);bank=trk(bank);problems=trk(problems);questions=trk(questions);studentList=trk(studentList);weakOverview=trk(weakOverview);qcmPage=trk(qcmPage);
 window.addEventListener("popstate",()=>{const u=auth.currentUser;if(!u||!stack.length){stack=[];cur=null;return route()}const p=stack.pop();cur=p;restoring=true;Promise.resolve(p.f(...p.a)).catch(fail).finally(()=>restoring=false)});
-A.onAuthStateChanged(auth,route);
+A.onAuthStateChanged(auth,async u=>{if(u){await loadSeen()}else{SEEN={};seenOk=false}route()});
 </script></body></html>
